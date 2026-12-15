@@ -3,26 +3,33 @@ import type { NextConfig } from "next";
 const HASOS_PHONE = process.env.NEXT_PUBLIC_HASOS_PHONE_URL ?? "https://phone.hasos.com.br";
 
 /**
- * Security headers for every page. The CSP only allows the two third parties
- * the app needs: the Hasos dialer and AbacatePay's card form.
+ * Security headers for every page. The CSP only allows the Hasos dialer as a third
+ * party; payments happen on AbacatePay's own checkout page.
  */
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' ${HASOS_PHONE} https://abacatepay.com https://*.abacatepay.com`,
-  `frame-src ${HASOS_PHONE} https://*.abacatepay.com https://abacatepay.com`,
-  `connect-src 'self' ${HASOS_PHONE} https://*.abacatepay.com`,
+  // 'unsafe-eval' only in `next dev` (hot reload needs it), never in production.
+  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'"} ${HASOS_PHONE}`,
+  `frame-src ${HASOS_PHONE}`,
+  `connect-src 'self' ${HASOS_PHONE}`,
   "img-src 'self' data: https:",
+  "media-src 'self' https:",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",
   "frame-ancestors 'none'",
   "base-uri 'self'",
-  "form-action 'self'",
+  "object-src 'none'",
+  // Forms only post here; the subscription checkout is AbacatePay's own page.
+  "form-action 'self' https://abacatepay.com https://*.abacatepay.com",
 ].join("; ");
 
 const config: NextConfig = {
   // Self-contained server for the Docker image (see Dockerfile).
   output: "standalone",
   poweredByHeader: false,
+  devIndicators: false,
+  // The Postgres driver runs as a normal Node package, never bundled.
+  serverExternalPackages: ["pg"],
   async headers() {
     return [
       {

@@ -1,77 +1,130 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArrowLeft, CreditCard, PhoneOutgoing, RefreshCw, Trash2 } from "lucide-react";
 import { requireCustomer } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { dialerToken, getNumber } from "@/lib/numbers";
+import { dialerToken, getNumber, WORKING } from "@/lib/numbers";
+import { loadCalls, loadLines, fmtDuration, answered } from "@/lib/lines";
 import { getHasos } from "@/lib/services";
 import { formatBRL, pricing } from "@/lib/config";
-import { Alert, Card, StatusBadge } from "@/components/ui";
+import { formatPhone } from "@/lib/format";
+import { numberBadge, trialDaysLeft } from "@/lib/status";
+import { DEMO } from "@/lib/demo";
+import { Badge, Banner, buttonClass, Card, CardHeader } from "@/components/ui";
 import { ConnectNumber } from "@/components/ConnectNumber";
+import { ConfirmingPayment } from "@/components/ConfirmingPayment";
 import { Dialer } from "@/components/Dialer";
-import { removeNumberAction } from "@/app/actions/numbers";
+import { portalAction, reconnectAction, removeNumberAction } from "@/app/actions/numbers";
 
-const duration = (s: number | null) => (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "—");
+export const metadata = { title: "Número" };
 
-export default async function NumberPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function NumberPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string }> }) {
   const customer = await requireCustomer();
   const number = await getNumber(getDb(), (await params).id, customer.id);
-  if (!number?.hasosInstanceId) notFound();
-  const hasos = getHasos();
-  const live = await hasos.instance(number.hasosInstanceId).catch(() => ({ status: "UNKNOWN", phone: "" }));
-  const connected = live.status === "CONNECTED";
-  const token = connected ? await dialerToken(hasos, number) : null;
-  const calls = await hasos.calls(number.hasosInstanceId).catch(() => []);
+  if (!number) notFound();
+  const { erro } = await searchParams;
+  const [line] = await loadLines([number]);
+  const badge = numberBadge(number, line.connection);
+  const working = WORKING.includes(number.status) && !!number.hasosInstanceId;
+  const connected = working && line.connection === "CONNECTED";
+  const token = connected ? await dialerToken(getHasos(), number).catch(() => null) : null;
+  const calls = connected ? (await loadCalls([line])).slice(0, 10) : [];
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link href="/painel" className="text-sm text-zinc-500 hover:text-zinc-800">← Números</Link>
-          <h1 className="mt-1 font-mono text-2xl font-bold">{live.phone ? `+${live.phone}` : "Conectar número"}</h1>
+      <div>
+        <Link href="/painel/numeros" className="inline-flex items-center gap-1 text-[13px] text-muted hover:text-foreground"><ArrowLeft size={14} /> Números</Link>
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <h1 className="text-[22px] font-semibold tracking-tight tabular-nums">{line.phone ? formatPhone(line.phone) : "Seu novo número"}</h1>
+          <Badge tone={badge.tone} dot>{badge.label}</Badge>
         </div>
-        <StatusBadge status={number.suspended ? "suspended" : connected ? "connected" : "pending"} />
       </div>
+      {erro ? <Banner tone="danger">{erro}</Banner> : null}
 
-      {number.suspended ? (
-        <Alert>
-          Este número está suspenso por falta de saldo. <Link href="/painel/carteira" className="font-semibold underline">Recarregue a carteira</Link>{" "}
-          ({formatBRL(pricing.numberCents)}) e ele volta na hora.
-        </Alert>
-      ) : connected && token ? (
-        <Card title="Discador"><Dialer token={token} /></Card>
-      ) : (
-        <Card title="Conecte o seu WhatsApp"><ConnectNumber numberId={number.id} /></Card>
-      )}
+      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+        <div className="space-y-6">
+          {number.status === "checkout" ? (
+            <Card><ConfirmingPayment numberId={number.id} checkoutUrl={number.checkoutUrl} /></Card>
+          ) : number.status === "cancelled" ? (
+            <Card className="p-6 text-[13.5px] text-muted">
+              Este número foi cancelado e as ligações estão desativadas. Para voltar a usar, <Link href="/painel/numeros" className="font-medium text-accent">adicione um número</Link>.
+            </Card>
+          ) : !working ? (
+            <Card className="p-6 text-[13.5px] text-muted">Estamos preparando o seu número. Isso leva poucos segundos; atualize a página.</Card>
+          ) : connected && token ? (
+            <Card>
+              <CardHeader title="Discador" description="Ligue e atenda pelo navegador." />
+              <div className="p-5"><Dialer lines={[{ id: number.id, label: formatPhone(line.phone), token }]} demo={DEMO} /></div>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader title="Conecte o seu WhatsApp" description="Leva menos de um minuto." />
+              <div className="p-5"><ConnectNumber numberId={number.id} /></div>
+            </Card>
+          )}
 
-      <Card title="Últimas ligações">
-        {calls.length === 0 ? (
-          <p className="text-sm text-zinc-500">Nenhuma ligação ainda.</p>
-        ) : (
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs uppercase text-zinc-500">
-              <tr><th className="pb-2">Contato</th><th className="pb-2">Tipo</th><th className="pb-2">Quando</th><th className="pb-2 text-right">Duração</th></tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-100">
-              {calls.slice(0, 20).map((c) => (
-                <tr key={c.id}>
-                  <td className="py-2 font-mono">+{c.peerPhone}</td>
-                  <td className="py-2">{c.direction === "OUTGOING" ? "Feita" : "Recebida"}</td>
-                  <td className="py-2 text-zinc-500">{new Date(c.startedAt).toLocaleString("pt-BR")}</td>
-                  <td className="py-2 text-right font-mono">{duration(c.durationSec)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Card>
+          {connected ? (
+            <Card>
+              <CardHeader title="Últimas ligações deste número" action={<Link href="/painel/ligacoes" className="text-[13px] font-medium text-accent">Ver todas</Link>} />
+              {calls.length === 0 ? (
+                <p className="px-5 py-6 text-[13.5px] text-muted">Nenhuma ligação ainda.</p>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {calls.map((c) => (
+                    <li key={c.id} className="flex items-center justify-between px-5 py-3 text-[13.5px]">
+                      <span className="tabular-nums">{formatPhone(c.peerPhone)}</span>
+                      <span className="text-muted">{c.direction === "OUTGOING" ? "Feita" : "Recebida"} · {new Date(c.startedAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</span>
+                      <span className="font-mono text-[12.5px] text-muted">{answered(c) ? fmtDuration(c.durationSec) : "—"}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          ) : null}
+        </div>
 
-      <Card title="Remover número">
-        <form action={removeNumberAction} className="flex flex-wrap items-center justify-between gap-3">
-          <input type="hidden" name="id" value={number.id} />
-          <p className="text-sm text-zinc-500">Desconecta o WhatsApp e para de cobrar. O período já pago não é devolvido.</p>
-          <button className="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50">Remover</button>
-        </form>
-      </Card>
+        <div className="space-y-6">
+          <Card>
+            <CardHeader title="Assinatura" />
+            <dl className="space-y-3 px-5 py-4 text-[13.5px]">
+              <div className="flex justify-between"><dt className="text-muted">Plano</dt><dd className="font-medium">{formatBRL(pricing.numberCents)}/mês</dd></div>
+              <div className="flex justify-between"><dt className="text-muted">Situação</dt><dd className="font-medium">
+                {number.status === "trial" ? `Teste grátis (${trialDaysLeft(number)} dias)` : number.status === "active" ? "Ativa" : number.status === "past_due" ? "Pagamento pendente" : number.status === "cancelled" ? "Cancelada" : "Aguardando pagamento"}
+              </dd></div>
+              {number.status === "trial" && number.trialEndsAt ? (
+                <div className="flex justify-between"><dt className="text-muted">Primeira cobrança</dt><dd className="font-medium">{number.trialEndsAt.toLocaleDateString("pt-BR")}</dd></div>
+              ) : null}
+            </dl>
+            {number.subscriptionId && number.status !== "cancelled" ? (
+              <form action={portalAction} className="border-t border-border px-5 py-4">
+                <input type="hidden" name="id" value={number.id} />
+                <button className={buttonClass("secondary", "md", "w-full")}><CreditCard size={15} /> Cartão e faturas</button>
+              </form>
+            ) : null}
+          </Card>
+          {working ? (
+            <Card>
+              <CardHeader title="Conexão" />
+              <div className="space-y-3 px-5 py-4">
+                {connected ? <Link href="/painel/discador" className={buttonClass("secondary", "md", "w-full")}><PhoneOutgoing size={15} /> Abrir discador</Link> : null}
+                <form action={reconnectAction}>
+                  <input type="hidden" name="id" value={number.id} />
+                  <button className={buttonClass("ghost", "md", "w-full")}><RefreshCw size={15} /> Reconectar WhatsApp</button>
+                </form>
+              </div>
+            </Card>
+          ) : null}
+          {number.status !== "checkout" && number.status !== "cancelled" ? (
+            <Card>
+              <CardHeader title="Remover número" description="Cancela a assinatura agora e desconecta o WhatsApp. O mês em curso não é devolvido." />
+              <form action={removeNumberAction} className="px-5 py-4">
+                <input type="hidden" name="id" value={number.id} />
+                <button className={buttonClass("danger", "md", "w-full")}><Trash2 size={15} /> Remover e cancelar</button>
+              </form>
+            </Card>
+          ) : null}
+        </div>
+      </div>
     </>
   );
 }

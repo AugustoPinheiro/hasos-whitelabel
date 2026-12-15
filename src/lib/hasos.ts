@@ -15,11 +15,28 @@ export type HasosCall = {
   direction: "INCOMING" | "OUTGOING";
   peerPhone: string;
   startedAt: string;
-  durationSec: number | null;
+  durationSec?: number | null;
   status: string;
 };
 
-export type ResellerWallet = { enabled: boolean; balanceCents: number; activeNumbers: number; unitCents: number; minTopupCents?: number };
+export type ResellerWallet = {
+  enabled: boolean;
+  balanceCents: number;
+  activeNumbers: number;
+  unitCents: number;
+  minTopupCents?: number;
+  monthlyCommitCents?: number;
+  /** When your Hasos balance runs out at the current pace (sent by the API). */
+  runway?: {
+    dueNext30DaysCents: number;
+    shortfallCents: number;
+    runsOutAt: string | null;
+    daysLeft: number | null;
+    needsTopup: boolean;
+  };
+  autoRecharge?: { enabled: boolean; amountCents: number; card: { brand: string; last4: string } | null };
+  trialNumbers?: number;
+};
 
 /** Everything the app uses from Hasos. Swapped for a fake in tests. */
 export type HasosApi = {
@@ -31,6 +48,10 @@ export type HasosApi = {
   issueToken(id: string): Promise<string>;
   revokeToken(id: string, token: string): Promise<void>;
   calls(id: string): Promise<HasosCall[]>;
+  /** Playable link of a call recording (null while it is not ready). */
+  recording(callId: string): Promise<{ url: string | null; status: string }>;
+  /** Reconnect the WhatsApp session (asks for a new QR when it was logged out). */
+  restart(id: string): Promise<void>;
   resellerWallet(): Promise<ResellerWallet>;
 };
 
@@ -59,6 +80,8 @@ export function hasosClient(apiKey = process.env.HASOS_API_KEY, baseUrl = proces
     issueToken: async (id) => (await call<{ token: string }>(`/v1/instances/${id}/tokens`, { method: "POST", body: "{}" })).token,
     revokeToken: (id, token) => call(`/v1/instances/${id}/tokens/${encodeURIComponent(token)}`, { method: "DELETE" }),
     calls: async (id) => (await call<{ calls: HasosCall[] }>(`/v1/instances/${id}/calls`)).calls,
+    recording: (callId) => call(`/v1/calls/${encodeURIComponent(callId)}/recording`),
+    restart: async (id) => { await call(`/v1/instances/${id}/restart`, { method: "POST", body: "{}" }); },
     resellerWallet: () => call("/v1/billing/reseller"),
   };
 }

@@ -2,30 +2,34 @@
  * Everything the reseller customizes: brand and prices. Set via environment
  * variables (see .env.example) so the same code serves any brand.
  */
-const int = (value: string | undefined, fallback: number) => {
+const int = (value: string | undefined, fallback: number, min = 1) => {
   const n = Number(value);
-  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+  return value !== undefined && value !== "" && Number.isFinite(n) && n >= min ? Math.floor(n) : fallback;
 };
 
 export const brand = {
   name: process.env.NEXT_PUBLIC_BRAND_NAME ?? "Minha Telefonia",
   tagline: process.env.NEXT_PUBLIC_BRAND_TAGLINE ?? "Ligações pelo WhatsApp direto do navegador.",
-  /** Main color (buttons, links). Any CSS color. */
-  color: process.env.NEXT_PUBLIC_BRAND_COLOR ?? "#16a34a",
+  /** Accent color (buttons, links, highlights). A hex color like #16a34a. */
+  color: /^#[0-9a-f]{6}$/i.test(process.env.NEXT_PUBLIC_BRAND_COLOR ?? "") ? (process.env.NEXT_PUBLIC_BRAND_COLOR as string) : "#16a34a",
   /** Optional logo URL; without it the name is shown. */
   logoUrl: process.env.NEXT_PUBLIC_BRAND_LOGO_URL ?? "",
   supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? "",
 };
 
 export const pricing = {
-  /** What your customer pays per WhatsApp number, every BILLING_DAYS. */
-  numberCents: int(process.env.PRICE_PER_NUMBER_CENTS, 9900),
-  billingDays: int(process.env.BILLING_DAYS, 30),
-  minTopupCents: int(process.env.MIN_TOPUP_CENTS, 2000),
-  maxTopupCents: int(process.env.MAX_TOPUP_CENTS, 500000),
-  /** Card installments offered (1 = only à vista). Each one must be ≥ R$ 10. */
-  maxInstallments: Math.min(12, int(process.env.MAX_INSTALLMENTS, 1)),
+  /** Monthly price of one WhatsApp number, charged by AbacatePay every month. */
+  numberCents: int(process.env.PRICE_PER_NUMBER_CENTS, 9900, 100),
+  /** Free trial on the customer's first number (0 = no trial). Card only. */
+  trialDays: Math.min(90, int(process.env.TRIAL_DAYS, 7, 0)),
+  /** Offer Pix Automático besides card (needs to be enabled by AbacatePay). Only without trial. */
+  pixAutomatico: process.env.ABACATEPAY_PIX_AUTOMATICO === "1",
+  /** Days a cancelled number is kept before it is removed for good. */
+  graceDays: int(process.env.CANCEL_GRACE_DAYS, 3, 0),
 };
+
+/** Public address of the app (for AbacatePay's return links). */
+export const appUrl = () => (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
 
 export function formatBRL(cents: number): string {
   return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });

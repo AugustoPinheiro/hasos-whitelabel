@@ -1,7 +1,7 @@
 import { newDb } from "pg-mem";
 import { migrate, type Db } from "@/lib/db";
 import type { HasosApi } from "@/lib/hasos";
-import type { AbacatePayApi } from "@/lib/abacatepay";
+import type { AbacatePayApi, Subscription } from "@/lib/abacatepay";
 
 /** In-memory Postgres with the app's schema. */
 export async function testDb(): Promise<Db> {
@@ -11,16 +11,9 @@ export async function testDb(): Promise<Db> {
   return db;
 }
 
-export async function seedCustomer(db: Db, id = "cus_1", balanceCents = 0): Promise<string> {
-  await db.query("INSERT INTO customers (id, email, name, password_hash, balance_cents) VALUES ($1, $2, 'Ana', 'x', $3)", [
-    id, `${id}@exemplo.com`, balanceCents,
-  ]);
-  return id;
-}
-
-export async function balanceOf(db: Db, id: string): Promise<number> {
-  const { rows } = await db.query<{ balance_cents: string }>("SELECT balance_cents FROM customers WHERE id = $1", [id]);
-  return Number(rows[0].balance_cents);
+export async function seedCustomer(db: Db, id = "cus_1"): Promise<{ id: string; email: string; name: string }> {
+  await db.query("INSERT INTO customers (id, email, name, password_hash) VALUES ($1, $2, 'Ana', 'x')", [id, `${id}@exemplo.com`]);
+  return { id, email: `${id}@exemplo.com`, name: "Ana" };
 }
 
 /** Hasos stand-in that records what the app asked for. */
@@ -34,7 +27,8 @@ export class FakeHasos implements HasosApi {
     this.created++;
     return { id: `inst_${this.created}` };
   }
-  async deleteInstance() {}
+  deleted: string[] = [];
+  async deleteInstance(id: string) { this.deleted.push(id); }
   async instance() { return { status: "CONNECTED", phone: "5511999990000" }; }
   async qr() { return { qr: "qr-data", status: "CONNECTING", error: null }; }
   async listTokens(id: string) { return this.tokens.get(id) ?? []; }
@@ -48,19 +42,29 @@ export class FakeHasos implements HasosApi {
     this.tokens.set(id, (this.tokens.get(id) ?? []).filter((t) => t !== token));
   }
   async calls() { return []; }
+  async recording() { return { url: "https://example.com/rec.ogg", status: "READY" }; }
+  async restart() {}
   async resellerWallet() { return { enabled: true, balanceCents: 100000, activeNumbers: 1, unitCents: 2990 }; }
 }
 
-/** AbacatePay stand-in. */
+/** AbacatePay stand-in: checkouts and the subscriptions they became. */
 export class FakeAbacatePay implements AbacatePayApi {
-  pixStatus = "PENDING";
-  cardStatus = "APPROVED";
-  async createPix() {
-    return { id: "pix_char_1", status: "PENDING", brCode: "000201...", brCodeBase64: "data:image/png;base64,AA", expiresAt: new Date(Date.now() + 3600_000).toISOString() };
+  devMode = true;
+  products: { externalId: string; trialDays: number }[] = [];
+  checkouts: { id: string; externalId: string; productId: string; methods: string[] }[] = [];
+  subscriptions = new Map<string, Subscription>();
+  cancelled: string[] = [];
+  async ensureProduct(p: { externalId: string; trialDays: number }) {
+    this.products.push(p);
+    return `prod_${p.externalId}`;
   }
-  async checkPix() { return { status: this.pixStatus }; }
-  async createCard() {
-    if (this.cardStatus === "DECLINED") throw new Error("Não foi possível processar o pagamento com este cartão");
-    return { id: "card_1", status: this.cardStatus };
+  async createCustomer() { return "cust_1"; }
+  async createCheckout(input: { productId: string; externalId: string; methods: ("CARD" | "PIX")[] }) {
+    const id = `bill_${this.checkouts.length + 1}`;
+    this.checkouts.push({ id, externalId: input.externalId, productId: input.productId, methods: input.methods });
+    return { id, url: `https://pay.abacatepay.com/${id}`, status: "PENDING" };
   }
+  async subscriptionOf(checkoutId: string) { return this.subscriptions.get(checkoutId) ?? null; }
+  async cancelSubscription(id: string) { this.cancelled.push(id); }
+  async portalUrl() { return "https://portal.abacatepay.com/x"; }
 }

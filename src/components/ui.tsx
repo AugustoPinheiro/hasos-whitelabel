@@ -1,55 +1,127 @@
 import Link from "next/link";
+import { Phone } from "lucide-react";
 import { brand } from "@/lib/config";
 
-export const buttonClass =
-  "inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--brand)] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50";
-export const secondaryButtonClass =
-  "inline-flex items-center justify-center gap-2 rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-800 transition hover:bg-zinc-50 disabled:opacity-50";
-export const inputClass =
-  "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20";
+/** Small building blocks in the Hasos dashboard style (tokens in globals.css). */
 
-export function Logo({ size = "md" }: { size?: "md" | "lg" }) {
-  const text = size === "lg" ? "text-2xl" : "text-lg";
+const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
+
+type Variant = "primary" | "secondary" | "outline" | "ghost" | "danger";
+type Size = "sm" | "md" | "lg";
+
+export function buttonClass(variant: Variant = "primary", size: Size = "md", extra = ""): string {
+  return cx(
+    "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0",
+    { sm: "h-8 px-3 text-[13px]", md: "h-9 px-4 text-sm", lg: "h-11 px-6 text-[15px]" }[size],
+    {
+      primary: "bg-accent text-accent-foreground hover:bg-accent-hover",
+      secondary: "border border-border bg-surface-2 text-foreground hover:bg-surface",
+      outline: "border border-border-strong bg-transparent text-foreground hover:bg-surface",
+      ghost: "text-foreground-secondary hover:bg-surface-2 hover:text-foreground",
+      danger: "border border-danger/30 bg-transparent text-danger hover:bg-danger-subtle",
+    }[variant],
+    extra,
+  );
+}
+
+export const inputClass =
+  "h-10 w-full rounded-md border border-border-strong bg-background px-3 text-sm text-foreground outline-none transition placeholder:text-muted-2 focus:border-accent focus:ring-2 focus:ring-accent/20";
+
+export function Logo({ href = "/", inverted = false }: { href?: string; inverted?: boolean }) {
   return (
-    <Link href="/" className={`flex items-center gap-2 font-bold tracking-tight ${text}`}>
+    <Link href={href} className="flex items-center gap-2.5" aria-label={brand.name}>
       {brand.logoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={brand.logoUrl} alt={brand.name} className={size === "lg" ? "h-9" : "h-7"} />
+        <img src={brand.logoUrl} alt={brand.name} className="h-8 w-auto" />
       ) : (
         <>
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--brand)] text-white">☎</span>
-          {brand.name}
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-accent-foreground shadow-sm">
+            <Phone size={16} strokeWidth={2.4} />
+          </span>
+          <span className={cx("text-[17px] font-semibold tracking-tight", inverted ? "text-white" : "text-foreground")}>{brand.name}</span>
         </>
       )}
     </Link>
   );
 }
 
-export function Card({ title, children, className = "" }: { title?: string; children: React.ReactNode; className?: string }) {
+export function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return <section className={cx("rounded-lg border border-border bg-background", className)}>{children}</section>;
+}
+
+export function CardHeader({ title, description, action }: { title: string; description?: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <section className={`rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm ${className}`}>
-      {title ? <h2 className="mb-4 text-base font-semibold">{title}</h2> : null}
-      {children}
-    </section>
+    <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
+      <div>
+        <h2 className="text-sm font-semibold">{title}</h2>
+        {description ? <p className="mt-0.5 text-[13px] text-muted">{description}</p> : null}
+      </div>
+      {action}
+    </div>
   );
 }
 
-export function Alert({ kind = "error", children }: { kind?: "error" | "success" | "info"; children: React.ReactNode }) {
-  const tone = {
-    error: "border-red-200 bg-red-50 text-red-800",
-    success: "border-green-200 bg-green-50 text-green-800",
-    info: "border-zinc-200 bg-zinc-50 text-zinc-700",
-  }[kind];
-  return <div className={`rounded-lg border px-4 py-3 text-sm ${tone}`}>{children}</div>;
+export function PageHeader({ title, description, action }: { title: string; description?: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 className="text-[22px] font-semibold tracking-tight">{title}</h1>
+        {description ? <p className="mt-1 text-[13.5px] text-muted">{description}</p> : null}
+      </div>
+      {action}
+    </div>
+  );
 }
 
-export function StatusBadge({ status }: { status: "connected" | "pending" | "suspended" | "offline" }) {
-  const map = {
-    connected: ["Conectado", "bg-green-100 text-green-800"],
-    pending: ["Aguardando conexão", "bg-amber-100 text-amber-800"],
-    suspended: ["Suspenso", "bg-red-100 text-red-800"],
-    offline: ["Desconectado", "bg-zinc-200 text-zinc-700"],
-  } as const;
-  const [label, cls] = map[status];
-  return <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${cls}`}>{label}</span>;
+export function Stat({ label, value, hint, icon }: { label: string; value: React.ReactNode; hint?: React.ReactNode; icon?: React.ReactNode }) {
+  return (
+    <Card className="p-5">
+      <div className="flex items-center justify-between text-[12.5px] font-medium text-muted">
+        {label}
+        {icon ? <span className="text-muted-2">{icon}</span> : null}
+      </div>
+      <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">{value}</p>
+      {hint ? <p className="mt-1 text-[12.5px] text-muted">{hint}</p> : null}
+    </Card>
+  );
+}
+
+type Tone = "success" | "warn" | "danger" | "muted" | "accent";
+const tones: Record<Tone, string> = {
+  success: "bg-[#ecfdf3] text-[#15803d]",
+  warn: "bg-warn-subtle text-warn",
+  danger: "bg-danger-subtle text-danger",
+  muted: "bg-surface-2 text-muted",
+  accent: "bg-accent-subtle text-accent",
+};
+
+export function Badge({ tone = "muted", children, dot = false }: { tone?: Tone; children: React.ReactNode; dot?: boolean }) {
+  return (
+    <span className={cx("inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-medium leading-none", tones[tone])}>
+      {dot ? <span className="h-1.5 w-1.5 rounded-full bg-current" /> : null}
+      {children}
+    </span>
+  );
+}
+
+export function Banner({ tone = "warn", icon, children, action }: { tone?: "warn" | "danger" | "accent"; icon?: React.ReactNode; children: React.ReactNode; action?: React.ReactNode }) {
+  const style = { warn: "border-warn/20 bg-warn-subtle text-warn", danger: "border-danger/20 bg-danger-subtle text-danger", accent: "border-accent/20 bg-accent-subtle text-foreground" }[tone];
+  return (
+    <div className={cx("flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 text-[13.5px]", style)}>
+      {icon}
+      <div className="min-w-0 flex-1">{children}</div>
+      {action}
+    </div>
+  );
+}
+
+export function EmptyState({ icon, title, children, action }: { icon: React.ReactNode; title: string; children?: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <div className="flex flex-col items-center px-6 py-14 text-center">
+      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent-subtle text-accent">{icon}</span>
+      <p className="mt-4 text-[15px] font-semibold">{title}</p>
+      {children ? <div className="mt-1 max-w-md text-[13.5px] text-muted">{children}</div> : null}
+      {action ? <div className="mt-5">{action}</div> : null}
+    </div>
+  );
 }

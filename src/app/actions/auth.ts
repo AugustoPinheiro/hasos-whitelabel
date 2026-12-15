@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { clientIp, rateLimited } from "@/lib/security";
+import { sendEmail } from "@/lib/email";
 import { getDb } from "@/lib/db";
 import { createCustomer, endSession, findLogin, startSession } from "@/lib/auth";
 
@@ -27,6 +28,7 @@ export async function signUp(form: FormData) {
   } catch {
     return back("/cadastro", "Já existe uma conta com esse e-mail.");
   }
+  await sendEmail(getDb(), `welcome:${id}`, "welcome", { email: email.toLowerCase(), name }).catch(() => {});
   await startSession(id);
   redirect("/painel");
 }

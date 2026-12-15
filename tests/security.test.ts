@@ -24,3 +24,12 @@ describe("security helpers", () => {
     expect(isAdminEmail("x@x.com", "")).toBe(false);
   });
 });
+
+import { formatPhone } from "@/lib/format";
+describe("formatPhone", () => {
+  it("formats Brazilian mobiles and landlines", () => {
+    expect(formatPhone("5511940028922")).toBe("+55 11 94002-8922");
+    expect(formatPhone("551133334444")).toBe("+55 11 3333-4444");
+    expect(formatPhone("14155550100")).toBe("+14155550100");
+  });
+});

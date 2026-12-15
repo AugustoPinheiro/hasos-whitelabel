@@ -1,3 +1,3 @@
 {
-  "crons": [{ "path": "/api/cron/renovar", "schedule": "0 6 * * *" }]
+  "crons": [{ "path": "/api/cron/manutencao", "schedule": "0 6 * * *" }]
 }

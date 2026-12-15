@@ -1,66 +1,130 @@
+import { AlertTriangle, BatteryCharging, ExternalLink, Smartphone, Sparkles, TrendingUp, Users, Wallet } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { formatBRL, pricing } from "@/lib/config";
 import { getHasos } from "@/lib/services";
-import { Card, inputClass, secondaryButtonClass } from "@/components/ui";
-import PanelLayout from "@/app/painel/layout";
-import { addCreditAction } from "@/app/actions/admin";
+import { AppShell } from "@/components/AppShell";
+import { Badge, Banner, Card, CardHeader, PageHeader, Stat } from "@/components/ui";
 
-type Row = { id: string; name: string; email: string; balance_cents: string; numbers: string; suspended: string; created_at: Date };
+export const metadata = { title: "Revenda" };
+
+/** Where the reseller tops up their Hasos balance. */
+const HASOS_BILLING_URL = "https://hasos.com.br/billing";
+
+type Row = { id: string; name: string; email: string; created_at: Date; trial: string; active: string; past_due: string; cancelled: string };
 
 export default async function AdminPage() {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const { rows } = await getDb().query<Row>(`
-    SELECT c.id, c.name, c.email, c.balance_cents, c.created_at,
-           COUNT(n.id) AS numbers,
-           COUNT(n.id) FILTER (WHERE n.suspended) AS suspended
+    SELECT c.id, c.name, c.email, c.created_at,
+           COUNT(n.id) FILTER (WHERE n.status = 'trial') AS trial,
+           COUNT(n.id) FILTER (WHERE n.status = 'active') AS active,
+           COUNT(n.id) FILTER (WHERE n.status = 'past_due') AS past_due,
+           COUNT(n.id) FILTER (WHERE n.status = 'cancelled') AS cancelled
       FROM customers c
-      LEFT JOIN numbers n ON n.customer_id = c.id AND n.deleted_at IS NULL AND n.hasos_instance_id IS NOT NULL
+      LEFT JOIN numbers n ON n.customer_id = c.id AND n.deleted_at IS NULL
      GROUP BY c.id ORDER BY c.created_at DESC LIMIT 500`);
-  const hasos = await getHasos().resellerWallet().catch(() => null);
-  const totalNumbers = rows.reduce((s, r) => s + Number(r.numbers), 0);
-  const revenue = totalNumbers * pricing.numberCents;
-  const cost = hasos ? totalNumbers * hasos.unitCents : null;
+  const sum = (k: keyof Row) => rows.reduce((s, r) => s + Number(r[k]), 0);
+  const [trial, active, pastDue] = [sum("trial"), sum("active"), sum("past_due")];
+  const mrr = (active + pastDue) * pricing.numberCents;
+  const wallet = await getHasos().resellerWallet().catch(() => null);
+  const cost = wallet ? (active + pastDue + trial) * wallet.unitCents : null;
+  const conversion = trial + active + pastDue > 0 ? Math.round(((active + pastDue) / (trial + active + pastDue)) * 100) : 0;
+
+  // How long the Hasos balance lasts: from the API when available, else estimated here.
+  const commit = wallet?.monthlyCommitCents ?? (wallet ? wallet.activeNumbers * wallet.unitCents : 0);
+  const runway = wallet?.runway ?? (wallet ? {
+    dueNext30DaysCents: commit,
+    shortfallCents: Math.max(0, commit - wallet.balanceCents),
+    runsOutAt: null,
+    daysLeft: commit > 0 ? Math.floor((wallet.balanceCents / commit) * 30) : null,
+    needsTopup: commit > wallet.balanceCents,
+  } : null);
 
   return (
-    <PanelLayout>
-      <h1 className="text-2xl font-bold tracking-tight">Admin</h1>
-      <div className="grid gap-4 sm:grid-cols-4">
-        <Card><p className="text-sm text-zinc-500">Clientes</p><p className="mt-1 font-mono text-3xl font-bold">{rows.length}</p></Card>
-        <Card><p className="text-sm text-zinc-500">Números ativos</p><p className="mt-1 font-mono text-3xl font-bold">{totalNumbers}</p></Card>
-        <Card><p className="text-sm text-zinc-500">Receita a cada {pricing.billingDays} dias</p><p className="mt-1 font-mono text-3xl font-bold">{formatBRL(revenue)}</p></Card>
-        <Card>
-          <p className="text-sm text-zinc-500">Saldo na Hasos</p>
-          <p className="mt-1 font-mono text-3xl font-bold">{hasos ? formatBRL(hasos.balanceCents) : "—"}</p>
-          {cost !== null ? <p className="mt-1 text-xs text-zinc-500">Custo dos números: {formatBRL(cost)} · margem {formatBRL(revenue - cost)}</p> : null}
-        </Card>
+    <AppShell customer={admin}>
+      <PageHeader title="Revenda" description="Seus clientes, sua receita e o seu saldo no Hasos." />
+
+      {wallet && runway?.needsTopup ? (
+        <Banner
+          tone="danger"
+          icon={<AlertTriangle size={16} />}
+          action={<a href={HASOS_BILLING_URL} target="_blank" rel="noopener" className="inline-flex items-center gap-1 font-semibold underline">Recarregar no Hasos <ExternalLink size={13} /></a>}
+        >
+          <b>Seu saldo no Hasos não cobre os próximos 30 dias.</b> Faltam {formatBRL(runway.shortfallCents)}
+          {runway.runsOutAt ? `; ele acaba em ${new Date(runway.runsOutAt).toLocaleDateString("pt-BR")}` : ""}. Sem saldo, os números dos seus clientes são suspensos.
+          {wallet.autoRecharge?.enabled ? " A recarga automática está ligada e deve cobrir isso." : ""}
+        </Banner>
+      ) : null}
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="Receita mensal" value={formatBRL(mrr)} hint={`${active + pastDue} número(s) pagantes`} icon={<TrendingUp size={15} />} />
+        <Stat label="Margem mensal" value={cost !== null ? formatBRL(mrr - (active + pastDue) * (wallet?.unitCents ?? 0)) : "—"} hint={wallet ? `custo Hasos de ${formatBRL(wallet.unitCents)} por número` : "conecte a chave do Hasos"} icon={<Wallet size={15} />} />
+        <Stat label="Em teste grátis" value={trial} hint={`${conversion}% dos números já pagam`} icon={<Sparkles size={15} />} />
+        <Stat label="Clientes" value={rows.length} hint={pastDue ? `${pastDue} com pagamento pendente` : "nenhum pagamento pendente"} icon={<Users size={15} />} />
       </div>
-      <Card title="Clientes">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs uppercase text-zinc-500">
-              <tr><th className="pb-2">Cliente</th><th className="pb-2">Saldo</th><th className="pb-2">Números</th><th className="pb-2">Desde</th><th className="pb-2 text-right">Dar crédito</th></tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-100">
-              {rows.map((r) => (
-                <tr key={r.id}>
-                  <td className="py-2.5"><p className="font-medium">{r.name}</p><p className="text-xs text-zinc-500">{r.email}</p></td>
-                  <td className="py-2.5 font-mono">{formatBRL(Number(r.balance_cents))}</td>
-                  <td className="py-2.5">{r.numbers}{Number(r.suspended) > 0 ? <span className="ml-2 text-xs text-red-700">{r.suspended} suspenso(s)</span> : null}</td>
-                  <td className="py-2.5 text-zinc-500">{new Date(r.created_at).toLocaleDateString("pt-BR")}</td>
-                  <td className="py-2.5">
-                    <form action={addCreditAction} className="flex justify-end gap-2">
-                      <input type="hidden" name="customerId" value={r.id} />
-                      <input name="amount" inputMode="decimal" placeholder="R$" className={`${inputClass} w-24`} />
-                      <button className={secondaryButtonClass}>Creditar</button>
-                    </form>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+        <Card>
+          <CardHeader title="Clientes" description="Os mais recentes primeiro." />
+          <div className="overflow-x-auto">
+            <table className="w-full text-[13.5px]">
+              <thead className="border-b border-border text-left text-[11.5px] font-semibold uppercase tracking-wide text-muted">
+                <tr><th className="px-5 py-3">Cliente</th><th className="px-3 py-3">Números</th><th className="px-3 py-3 text-right">Paga por mês</th><th className="px-5 py-3 text-right">Desde</th></tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {rows.map((r) => (
+                  <tr key={r.id} className="hover:bg-surface">
+                    <td className="px-5 py-3"><p className="font-medium">{r.name}</p><p className="text-[12px] text-muted">{r.email}</p></td>
+                    <td className="px-3 py-3">
+                      <div className="flex flex-wrap gap-1.5">
+                        {Number(r.active) ? <Badge tone="success">{r.active} ativo(s)</Badge> : null}
+                        {Number(r.trial) ? <Badge tone="accent">{r.trial} em teste</Badge> : null}
+                        {Number(r.past_due) ? <Badge tone="warn">{r.past_due} pendente(s)</Badge> : null}
+                        {!Number(r.active) && !Number(r.trial) && !Number(r.past_due) ? <span className="text-muted-2">—</span> : null}
+                      </div>
+                    </td>
+                    <td className="px-3 py-3 text-right font-mono text-[12.5px]">{formatBRL((Number(r.active) + Number(r.past_due)) * pricing.numberCents)}</td>
+                    <td className="px-5 py-3 text-right text-muted">{new Date(r.created_at).toLocaleDateString("pt-BR")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+
+        <div className="space-y-6">
+          <Card>
+            <CardHeader title="Saldo no Hasos" description="Pré-pago: cada número custa por mês para você." />
+            {wallet ? (
+              <div className="space-y-4 px-5 py-5">
+                <p className="text-[30px] font-semibold tracking-tight tabular-nums">{formatBRL(wallet.balanceCents)}</p>
+                <dl className="space-y-2.5 text-[13px]">
+                  <div className="flex justify-between"><dt className="text-muted">Vence nos próximos 30 dias</dt><dd className="font-medium tabular-nums">{formatBRL(runway?.dueNext30DaysCents ?? commit)}</dd></div>
+                  <div className="flex justify-between"><dt className="text-muted">Dá para</dt><dd className="font-medium">{runway?.daysLeft == null ? "—" : runway.daysLeft >= 365 ? "mais de 1 ano" : `${runway.daysLeft} dias`}</dd></div>
+                  <div className="flex justify-between"><dt className="text-muted">Números no Hasos</dt><dd className="font-medium">{wallet.activeNumbers}{wallet.trialNumbers ? ` (+${wallet.trialNumbers} em teste)` : ""}</dd></div>
+                  <div className="flex justify-between"><dt className="text-muted">Custo de cada número</dt><dd className="font-medium">{formatBRL(wallet.unitCents)}/mês</dd></div>
+                </dl>
+                <div className="flex items-center gap-2 rounded-md bg-surface px-3 py-2.5 text-[12.5px]">
+                  <BatteryCharging size={15} className={wallet.autoRecharge?.enabled ? "text-accent" : "text-muted"} />
+                  {wallet.autoRecharge?.enabled
+                    ? <span>Recarga automática ligada{wallet.autoRecharge.card ? ` no cartão final ${wallet.autoRecharge.card.last4}` : ""}.</span>
+                    : <span className="text-muted">Recarga automática desligada. Ligue no Hasos para não ficar sem saldo.</span>}
+                </div>
+                <a href={HASOS_BILLING_URL} target="_blank" rel="noopener" className="flex items-center justify-center gap-1.5 rounded-md border border-border-strong py-2 text-[13px] font-medium hover:bg-surface">
+                  Recarregar no Hasos <ExternalLink size={13} />
+                </a>
+              </div>
+            ) : (
+              <p className="px-5 py-5 text-[13px] text-muted">Não foi possível consultar o Hasos. Confira a HASOS_API_KEY.</p>
+            )}
+          </Card>
+          <Card className="p-5 text-[12.5px] text-muted">
+            <p className="flex items-center gap-2 font-medium text-foreground"><Smartphone size={14} /> Como o dinheiro anda</p>
+            <p className="mt-2">Seus clientes pagam {formatBRL(pricing.numberCents)}/mês por número na sua conta AbacatePay. O Hasos desconta o custo de cada número do seu saldo pré-pago.</p>
+          </Card>
         </div>
-      </Card>
-    </PanelLayout>
+      </div>
+    </AppShell>
   );
 }

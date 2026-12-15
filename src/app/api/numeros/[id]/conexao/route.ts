@@ -9,7 +9,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const customer = await currentCustomer();
   if (!customer) return Response.json({ error: "Faça login." }, { status: 401 });
   const number = await getNumber(getDb(), (await params).id, customer.id);
-  if (!number?.hasosInstanceId || number.suspended) return Response.json({ error: "Número indisponível." }, { status: 404 });
+  if (!number?.hasosInstanceId || !["trial", "active", "past_due"].includes(number.status)) return Response.json({ error: "Número indisponível." }, { status: 404 });
   try {
     const { qr, status, error } = await getHasos().qr(number.hasosInstanceId);
     const image = qr ? await QRCode.toDataURL(qr, { margin: 1, width: 280 }) : null;

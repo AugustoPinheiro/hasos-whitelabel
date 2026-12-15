@@ -1,10 +1,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 /**
- * AbacatePay API v2 client (https://docs.abacatepay.com): Pix QR code and card
- * charges of the checkout transparente. The API key stays on the server; the
- * card number is typed into AbacatePay's own form (abacatepay.js) and only a
- * one-time token reaches us.
+ * AbacatePay API v2 client (https://docs.abacatepay.com): monthly
+ * subscriptions. Each WhatsApp number is one subscription the customer pays on
+ * AbacatePay's hosted checkout (card, or Pix Automático); AbacatePay charges it
+ * again every month and tells us by webhook. The API key stays on the server.
  */
 
 const BASE_URL = "https://api.abacatepay.com/v2";
@@ -18,50 +18,61 @@ export const ABACATEPAY_SIGNING_KEY =
 
 export class AbacatePayError extends Error {}
 
-export type PixCharge = { id: string; status: string; brCode: string; brCodeBase64: string; expiresAt: string };
-export type CardCharge = { id: string; status: string; brand?: string; lastFour?: string };
-export type Payer = { name: string; email: string; taxId: string; cellphone: string };
+export type SubscriptionCheckout = { id: string; url: string; status: string };
+export type Subscription = { id: string; status: "PENDING" | "ACTIVE" | "CANCELLED"; method: string; trialEndsAt: string | null; checkoutId: string };
 
-/** Charge statuses that mean the money is ours (Pix: PAID; card: APPROVED, then PAID). */
-export const PAID_STATUSES = new Set(["PAID", "APPROVED"]);
-
+/** Everything the app uses from AbacatePay. Swapped for a fake in tests and in demo mode. */
 export type AbacatePayApi = {
-  createPix(input: { amountCents: number; externalId: string; description: string }): Promise<PixCharge>;
-  checkPix(id: string): Promise<{ status: string }>;
-  createCard(input: { amountCents: number; token: string; installments: number; customer: Payer; paymentId: string }): Promise<CardCharge>;
+  /** Find (by our externalId) or create the monthly product. Returns its id. */
+  ensureProduct(input: { externalId: string; name: string; priceCents: number; trialDays: number }): Promise<string>;
+  createCustomer(input: { email: string; name: string }): Promise<string>;
+  createCheckout(input: {
+    productId: string; customerId: string; externalId: string; methods: ("CARD" | "PIX")[];
+    completionUrl: string; returnUrl: string; metadata: Record<string, string>;
+  }): Promise<SubscriptionCheckout>;
+  /** The subscription a paid checkout became, if any. */
+  subscriptionOf(checkoutId: string): Promise<Subscription | null>;
+  cancelSubscription(id: string): Promise<void>;
+  /** Link to AbacatePay's customer portal (change card, invoices, cancel). */
+  portalUrl(customerId: string, checkoutId: string): Promise<string>;
+  /** True for test keys (abc_dev_…): webhooks must then be devMode too. */
+  devMode: boolean;
 };
 
-export function abacatePayClient(apiKey = process.env.ABACATEPAY_API_KEY): AbacatePayApi {
-  async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+export function abacatePayClient(apiKey = process.env.ABACATEPAY_API_KEY ?? ""): AbacatePayApi {
+  async function call<T>(path: string, body?: unknown): Promise<T> {
     if (!apiKey) throw new Error("ABACATEPAY_API_KEY não definida (veja .env.example)");
     const res = await fetch(`${BASE_URL}${path}`, {
-      ...init,
+      method: body === undefined ? "GET" : "POST",
       headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store",
     });
-    const body = (await res.json().catch(() => ({}))) as { data?: T; error?: string | null; success?: boolean };
-    if (!res.ok || body.error || !body.data) throw new AbacatePayError(body.error || `AbacatePay ${res.status}`);
-    return body.data;
+    const json = (await res.json().catch(() => ({}))) as { data?: T; error?: string | null };
+    if (!res.ok || json.error || json.data === undefined) throw new AbacatePayError(json.error || `AbacatePay ${res.status}`);
+    return json.data;
   }
+  const q = (v: string) => encodeURIComponent(v);
 
   return {
-    createPix: ({ amountCents, externalId, description }) =>
-      call("/transparents/create", {
-        method: "POST",
-        body: JSON.stringify({
-          method: "PIX",
-          data: { amount: amountCents, description, externalId, expiresIn: 3600, metadata: { paymentId: externalId } },
-        }),
-      }),
-    checkPix: (id) => call(`/transparents/check?id=${encodeURIComponent(id)}`),
-    createCard: ({ amountCents, token, installments, customer, paymentId }) =>
-      call("/transparents/create", {
-        method: "POST",
-        body: JSON.stringify({
-          method: "CARD",
-          data: { amount: amountCents, token, installmentCount: installments, customer, metadata: { paymentId } },
-        }),
-      }),
+    devMode: apiKey.startsWith("abc_dev_"),
+    async ensureProduct({ externalId, name, priceCents, trialDays }) {
+      try {
+        return (await call<{ id: string }>(`/products/get?externalId=${q(externalId)}`)).id;
+      } catch {
+        const product = { externalId, name, price: priceCents, currency: "BRL", cycle: "MONTHLY", ...(trialDays > 0 ? { trialDays } : {}) };
+        return (await call<{ id: string }>("/products/create", product)).id;
+      }
+    },
+    createCustomer: async ({ email, name }) => (await call<{ id: string }>("/customers/create", { email, name })).id,
+    createCheckout: ({ productId, customerId, externalId, methods, completionUrl, returnUrl, metadata }) =>
+      call("/subscriptions/create", { items: [{ id: productId, quantity: 1 }], customerId, externalId, methods, completionUrl, returnUrl, metadata }),
+    async subscriptionOf(checkoutId) {
+      const list = await call<Subscription[]>(`/subscriptions/list?checkoutId=${q(checkoutId)}&limit=1`);
+      return list[0] ?? null;
+    },
+    cancelSubscription: async (id) => { await call("/subscriptions/cancel", { id }); },
+    portalUrl: async (customerId, checkoutId) => (await call<{ url: string }>("/customer-portal/create", { customerId, checkoutId })).url,
   };
 }
 

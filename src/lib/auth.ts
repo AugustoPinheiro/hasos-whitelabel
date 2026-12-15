@@ -12,9 +12,6 @@ export type Customer = {
   id: string;
   email: string;
   name: string;
-  taxId: string | null;
-  cellphone: string | null;
-  balanceCents: number;
   isAdmin: boolean;
 };
 
@@ -72,20 +69,15 @@ export async function endSession(): Promise<void> {
 export async function currentCustomer(): Promise<Customer | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
-  const { rows } = await getDb().query<{
-    id: string; email: string; name: string; tax_id: string | null; cellphone: string | null; balance_cents: string;
-  }>(
-    `SELECT c.id, c.email, c.name, c.tax_id, c.cellphone, c.balance_cents
+  const { rows } = await getDb().query<{ id: string; email: string; name: string }>(
+    `SELECT c.id, c.email, c.name
        FROM sessions s JOIN customers c ON c.id = s.customer_id
       WHERE s.token_hash = $1 AND s.expires_at > now()`,
     [sha256(token)],
   );
   const c = rows[0];
   if (!c) return null;
-  return {
-    id: c.id, email: c.email, name: c.name, taxId: c.tax_id, cellphone: c.cellphone,
-    balanceCents: Number(c.balance_cents), isAdmin: isAdminEmail(c.email),
-  };
+  return { id: c.id, email: c.email, name: c.name, isAdmin: isAdminEmail(c.email) };
 }
 
 /** For pages behind login: the customer, or a redirect to /entrar. */

@@ -1,4 +1,4 @@
-# Sobe tudo numa VPS: banco, app e a renovação de hora em hora.
+# Sobe tudo numa VPS: banco, app e a rotina de manutenção de hora em hora.
 #   cp .env.example .env   # preencha
 #   docker compose up -d --build
 # Coloque um proxy com HTTPS na frente (Caddy, Nginx, Cloudflare): o pagamento e o microfone exigem HTTPS.
@@ -21,11 +21,11 @@ services:
     ports: ["127.0.0.1:3000:3000"]
     depends_on: [postgres]
 
-  renovacao:
+  manutencao:
     image: curlimages/curl:8.10.1
     restart: unless-stopped
     env_file: .env
-    entrypoint: ["sh", "-c", "while true; do sleep 3600; curl -fsS -H \"Authorization: Bearer $$CRON_SECRET\" http://app:3000/api/cron/renovar; echo; done"]
+    entrypoint: ["sh", "-c", "while true; do sleep 3600; curl -fsS -H \"Authorization: Bearer $$CRON_SECRET\" http://app:3000/api/cron/manutencao; echo; done"]
     depends_on: [app]
 
 volumes:
