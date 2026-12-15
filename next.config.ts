@@ -2,6 +2,11 @@ import type { NextConfig } from "next";
 
 const HASOS_PHONE = process.env.NEXT_PUBLIC_HASOS_PHONE_URL ?? "https://phone.hasos.com.br";
 
+// Ad/analytics hosts, only when their ids are set (see src/lib/marketing.ts).
+const META = process.env.NEXT_PUBLIC_META_PIXEL_ID ? { script: "https://connect.facebook.net", connect: "https://www.facebook.com https://connect.facebook.net" } : null;
+const GA = process.env.NEXT_PUBLIC_GA_ID ? { script: "https://www.googletagmanager.com", connect: "https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com" } : null;
+const extra = (k: "script" | "connect") => [META?.[k], GA?.[k]].filter(Boolean).map((s) => ` ${s}`).join("");
+
 /**
  * Security headers for every page. The CSP only allows the Hasos dialer as a third
  * party; payments happen on AbacatePay's own checkout page.
@@ -9,9 +14,9 @@ const HASOS_PHONE = process.env.NEXT_PUBLIC_HASOS_PHONE_URL ?? "https://phone.ha
 const csp = [
   "default-src 'self'",
   // 'unsafe-eval' only in `next dev` (hot reload needs it), never in production.
-  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'"} ${HASOS_PHONE}`,
+  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'"} ${HASOS_PHONE}${extra("script")}`,
   `frame-src ${HASOS_PHONE}`,
-  `connect-src 'self' ${HASOS_PHONE}`,
+  `connect-src 'self' ${HASOS_PHONE}${extra("connect")}`,
   "img-src 'self' data: https:",
   "media-src 'self' https:",
   "style-src 'self' 'unsafe-inline'",

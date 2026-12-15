@@ -32,7 +32,7 @@ export async function signUp(form: FormData) {
   }
   await sendEmail(getDb(), `welcome:${id}`, "welcome", { email: email.toLowerCase(), name }).catch(() => {});
   await startSession(id);
-  redirect("/painel");
+  redirect("/painel?bem-vindo=1");
 }
 
 export async function signIn(form: FormData) {

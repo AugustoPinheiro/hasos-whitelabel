@@ -7,9 +7,13 @@ import { buttonClass, Logo } from "@/components/ui";
 import { HeroDialer } from "@/components/HeroDialer";
 import { ProductPreview } from "@/components/ProductPreview";
 import { PriceCalculator } from "@/components/PriceCalculator";
+import { WhatsAppCTA } from "@/components/WhatsAppCTA";
+import { copy, salesWhatsAppUrl, testimonials } from "@/lib/marketing";
 
 const trial = pricing.trialDays > 0;
 const cta = trial ? `Testar grátis por ${pricing.trialDays} dias` : "Começar agora";
+// The line under every main button: what happens, how long, what it costs.
+const reassurance = trial ? "Leva 30 segundos. Nada é cobrado hoje e você cancela com 1 clique." : "Leva 30 segundos. Sem fidelidade, cancele com 1 clique.";
 
 const STEPS = [
   { icon: Users, title: "Crie sua conta", body: "Só nome, e-mail e senha. Leva 30 segundos." },
@@ -54,6 +58,10 @@ const FAQ = [
 
 export default async function Home() {
   if (await currentCustomer()) redirect("/painel");
+  const whatsapp = salesWhatsAppUrl();
+  const quotes = testimonials();
+  const cut = copy.headline.indexOf(". ");
+  const headline = cut > 0 ? [copy.headline.slice(0, cut + 1), copy.headline.slice(cut + 2)] : [copy.headline];
   return (
     <div className="site min-h-screen">
       <header className="sticky top-0 z-30 border-b border-white/5 bg-[#05070b]/80 backdrop-blur">
@@ -81,16 +89,22 @@ export default async function Home() {
                 <Sparkles size={13} /> {pricing.trialDays} dias grátis · cancele quando quiser
               </span>
             ) : null}
-            <h1 className="mt-6 text-balance text-[44px] font-semibold leading-[1.05] tracking-tight text-white sm:text-[56px]">{brand.tagline}</h1>
-            <p className="mt-6 max-w-xl text-[17px] leading-relaxed text-muted">
-              Conecte o seu WhatsApp e faça e receba ligações de voz pelo computador. O cliente vê o seu nome e a sua foto, você fica com o histórico e a gravação de tudo.
-            </p>
+            <h1 className="mt-6 text-balance text-[38px] font-semibold leading-[1.08] tracking-tight text-white sm:text-[48px]">
+              {/* Two sentences: the problem in white, the answer in the brand color. */}
+              {headline[1] ? <>{headline[0]} <span className="text-accent">{headline[1]}</span></> : headline[0]}
+            </h1>
+            <p className="mt-6 max-w-xl text-[17px] leading-relaxed text-muted">{copy.subheadline}</p>
             <div className="mt-9 flex flex-wrap items-center gap-3">
               <Link href="/cadastro" className={buttonClass("primary", "lg")}>{cta} <ArrowRight size={17} /></Link>
-              <a href="#como-funciona" className={buttonClass("outline", "lg", "border-white/15 text-foreground hover:bg-white/5")}>Ver como funciona</a>
+              {whatsapp ? (
+                <WhatsAppCTA href={whatsapp} className={buttonClass("outline", "lg", "border-white/15 text-foreground hover:bg-white/5")}><MessageCircle size={17} /> Falar no WhatsApp</WhatsAppCTA>
+              ) : (
+                <a href="#como-funciona" className={buttonClass("outline", "lg", "border-white/15 text-foreground hover:bg-white/5")}>Ver como funciona</a>
+              )}
             </div>
-            <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-muted">
-              {["Sem instalar nada", "Seu número de sempre", trial ? "Nada é cobrado hoje" : `${formatBRL(pricing.numberCents)}/mês por número`].map((t) => (
+            <p className="mt-3 text-[13px] text-muted">{reassurance}</p>
+            <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-muted">
+              {["Sem instalar nada", "Seu número de sempre", trial ? "Ligações inclusas" : `${formatBRL(pricing.numberCents)}/mês por número`].map((t) => (
                 <li key={t} className="flex items-center gap-1.5"><Check size={14} className="text-accent" /> {t}</li>
               ))}
             </ul>
@@ -110,10 +124,33 @@ export default async function Home() {
         </div>
       </section>
 
+      {quotes.length ? (
+        <section className="border-t border-white/5 py-24">
+          <div className="mx-auto max-w-6xl px-6">
+            <p className="font-mono text-[12px] uppercase tracking-[0.18em] text-accent">Quem usa</p>
+            <h2 className="mt-3 max-w-xl text-[32px] font-semibold tracking-tight text-white">O que dizem os nossos clientes</h2>
+            <div className={`mt-12 grid gap-4 ${quotes.length > 1 ? "md:grid-cols-2" : ""} ${quotes.length > 2 ? "lg:grid-cols-3" : ""}`}>
+              {quotes.map((q) => (
+                <figure key={q.name + q.quote.slice(0, 20)} className="flex flex-col rounded-2xl border border-white/10 bg-surface p-6">
+                  <blockquote className="flex-1 text-[15px] leading-relaxed text-foreground-secondary">“{q.quote}”</blockquote>
+                  <figcaption className="mt-6 flex items-center gap-3">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent/15 text-[14px] font-semibold text-accent">{(q.name.match(/\p{L}+/gu) ?? ["?"]).slice(0, 2).map((w) => w[0]).join("").toUpperCase()}</span>
+                    <span>
+                      <span className="block text-[14px] font-semibold text-white">{q.name}</span>
+                      {q.role ? <span className="block text-[12.5px] text-muted">{q.role}</span> : null}
+                    </span>
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : null}
+
       <section className="border-t border-white/5 py-24">
         <div className="mx-auto max-w-6xl px-6">
           <p className="font-mono text-[12px] uppercase tracking-[0.18em] text-accent">Por que pelo WhatsApp</p>
-          <h2 className="mt-3 max-w-2xl text-[32px] font-semibold tracking-tight text-white">Ligação de número desconhecido ninguém atende. A sua, atendem.</h2>
+          <h2 className="mt-3 max-w-2xl text-[32px] font-semibold tracking-tight text-white">Por que o seu cliente atende</h2>
           <div className="mt-12 grid gap-4 md:grid-cols-3">
             {WHY.map((w) => (
               <div key={w.title} className="rounded-2xl border border-white/10 bg-surface p-6">
@@ -198,7 +235,8 @@ export default async function Home() {
               ))}
             </ul>
             <Link href="/cadastro" className={buttonClass("primary", "lg", "mt-8 w-full")}>{cta}</Link>
-            {trial ? <p className="mt-3 text-center text-[12.5px] text-muted">Nada é cobrado hoje.</p> : null}
+            <p className="mt-3 text-center text-[12.5px] text-muted">{reassurance}</p>
+            {whatsapp ? <p className="mt-4 text-center text-[13.5px] text-muted">Prefere conversar antes? <WhatsAppCTA href={whatsapp} className="font-medium text-accent">Fale com a gente no WhatsApp</WhatsAppCTA></p> : null}
           </div>
         </div>
       </section>
@@ -223,14 +261,18 @@ export default async function Home() {
         <div className="mx-auto max-w-4xl px-6 text-center">
           <h2 className="text-balance text-[34px] font-semibold tracking-tight text-white">Sua próxima venda pode começar com uma ligação.</h2>
           <Link href="/cadastro" className={buttonClass("primary", "lg", "mt-8")}>{cta} <ArrowRight size={17} /></Link>
-          <p className="mt-4 text-[13px] text-muted">{trial ? `${pricing.trialDays} dias grátis · sem fidelidade · cancele quando quiser` : "Sem fidelidade · cancele quando quiser"}</p>
+          <p className="mt-4 text-[13px] text-muted">{reassurance}</p>
         </div>
       </section>
 
       {/* Mobile: the CTA always one tap away. */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#05070b]/90 p-3 backdrop-blur md:hidden">
-        <Link href="/cadastro" className={buttonClass("primary", "lg", "w-full")}>{cta}</Link>
+        <div className="flex gap-2">
+          <Link href="/cadastro" className={buttonClass("primary", "lg", "w-full")}>{cta}</Link>
+          {whatsapp ? <WhatsAppCTA href={whatsapp} variant="icon" /> : null}
+        </div>
       </div>
+      {whatsapp ? <WhatsAppCTA href={whatsapp} variant="float" /> : null}
 
       <footer className="border-t border-white/5 py-8 pb-24 md:pb-8">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 text-[13px] text-muted">

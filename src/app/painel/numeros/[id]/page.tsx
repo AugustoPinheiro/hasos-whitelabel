@@ -13,6 +13,7 @@ import { DEMO } from "@/lib/demo";
 import { Badge, Banner, buttonClass, Card, CardHeader } from "@/components/ui";
 import { ConnectNumber } from "@/components/ConnectNumber";
 import { ConfirmingPayment } from "@/components/ConfirmingPayment";
+import { FunnelTracks } from "@/components/FunnelTracks";
 import { Dialer } from "@/components/Dialer";
 import { portalAction, reconnectAction, removeNumberAction } from "@/app/actions/numbers";
 
@@ -40,6 +41,7 @@ export default async function NumberPage({ params, searchParams }: { params: Pro
         </div>
       </div>
       {erro ? <Banner tone="danger">{erro}</Banner> : null}
+      <FunnelTracks numbers={[number]} />
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">

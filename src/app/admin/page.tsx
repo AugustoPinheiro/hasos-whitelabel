@@ -1,8 +1,9 @@
-import { AlertTriangle, BatteryCharging, ExternalLink, Smartphone, Sparkles, TrendingUp, Users, Wallet } from "lucide-react";
+import { AlertTriangle, BatteryCharging, Lightbulb, Mail, ExternalLink, Smartphone, Sparkles, TrendingUp, Users, Wallet } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { formatBRL, pricing } from "@/lib/config";
 import { getHasos } from "@/lib/services";
+import { biggestLeak, funnel } from "@/lib/funnel";
 import { AppShell } from "@/components/AppShell";
 import { Badge, Banner, Card, CardHeader, PageHeader, Stat } from "@/components/ui";
 
@@ -28,6 +29,17 @@ export default async function AdminPage() {
   const [trial, active, pastDue] = [sum("trial"), sum("active"), sum("past_due")];
   const mrr = (active + pastDue) * pricing.numberCents;
   const wallet = await getHasos().resellerWallet().catch(() => null);
+  const steps = await funnel(getDb(), 30);
+  const leak = biggestLeak(steps);
+  // Signed up in the last 14 days and never started: worth a personal message.
+  const { rows: stalled } = await getDb().query<{ id: string; name: string; email: string; created_at: Date; went_to_checkout: boolean }>(`
+    SELECT c.id, c.name, c.email, c.created_at, COUNT(n.id) > 0 AS went_to_checkout
+      FROM customers c
+      LEFT JOIN numbers n ON n.customer_id = c.id
+     WHERE c.created_at >= now() - interval '14 days'
+     GROUP BY c.id, c.name, c.email, c.created_at
+    HAVING COUNT(CASE WHEN n.status <> 'checkout' THEN 1 END) = 0
+     ORDER BY c.created_at DESC LIMIT 8`);
   const cost = wallet ? (active + pastDue + trial) * wallet.unitCents : null;
   const conversion = trial + active + pastDue > 0 ? Math.round(((active + pastDue) / (trial + active + pastDue)) * 100) : 0;
 
@@ -62,6 +74,57 @@ export default async function AdminPage() {
         <Stat label="Margem mensal" value={cost !== null ? formatBRL(mrr - (active + pastDue) * (wallet?.unitCents ?? 0)) : "—"} hint={wallet ? `custo Hasos de ${formatBRL(wallet.unitCents)} por número` : "conecte a chave do Hasos"} icon={<Wallet size={15} />} />
         <Stat label="Em teste grátis" value={trial} hint={`${conversion}% dos números já pagam`} icon={<Sparkles size={15} />} />
         <Stat label="Clientes" value={rows.length} hint={pastDue ? `${pastDue} com pagamento pendente` : "nenhum pagamento pendente"} icon={<Users size={15} />} />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+        <Card>
+          <CardHeader title="Funil dos últimos 30 dias" description="De quem criou conta até quem está pagando." />
+          <div className="space-y-3 px-5 py-5">
+            {steps.map((st, i) => {
+              const top = steps[0].count || 1;
+              const pct = Math.round((st.count / top) * 100);
+              const prev = i > 0 && steps[i - 1].count > 0 ? Math.round((st.count / steps[i - 1].count) * 100) : null;
+              return (
+                <div key={st.key}>
+                  <div className="flex items-baseline justify-between text-[13px]">
+                    <span className="font-medium">{st.label}</span>
+                    <span className="tabular-nums text-muted"><b className="text-foreground">{st.count}</b>{prev !== null ? ` · ${prev}% da etapa anterior` : ""}</span>
+                  </div>
+                  <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-surface">
+                    <div className="h-full rounded-full bg-accent" style={{ width: `${steps[0].count ? Math.max(pct, st.count ? 2 : 0) : 0}%`, opacity: 1 - i * 0.18 }} />
+                  </div>
+                </div>
+              );
+            })}
+            {leak ? (
+              <div className="mt-2 flex gap-2.5 rounded-md bg-accent/10 px-3 py-3 text-[13px]">
+                <Lightbulb size={16} className="mt-0.5 shrink-0 text-accent" />
+                <p><b>Onde você mais perde: {leak.from.label.toLowerCase()} → {leak.to.label.toLowerCase()}</b> ({leak.lost} pessoa{leak.lost === 1 ? "" : "s"}). {leak.tip}</p>
+              </div>
+            ) : steps[0].count === 0 ? (
+              <p className="text-[13px] text-muted">Ninguém criou conta nos últimos 30 dias. Divulgue o link do seu site: cada cadastro aparece aqui.</p>
+            ) : null}
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader title="Pararam no meio" description="Criaram conta nos últimos 14 dias e ainda não começaram. Uma mensagem sua converte mais que qualquer e-mail automático." />
+          {stalled.length ? (
+            <ul className="divide-y divide-border">
+              {stalled.map((c) => (
+                <li key={c.id} className="flex items-center justify-between gap-3 px-5 py-3 text-[13px]">
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{c.name}</span>
+                    <span className="block text-[12px] text-muted">{c.went_to_checkout ? "Foi ao pagamento e não concluiu" : "Não ativou nenhum número"} · {new Date(c.created_at).toLocaleDateString("pt-BR")}</span>
+                  </span>
+                  <a href={`mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent("Posso te ajudar a começar?")}`} className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border-strong px-2.5 py-1.5 text-[12.5px] font-medium hover:bg-surface"><Mail size={13} /> Escrever</a>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="px-5 py-5 text-[13px] text-muted">Ninguém parado no meio. 🎉</p>
+          )}
+        </Card>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">

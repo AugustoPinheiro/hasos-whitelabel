@@ -4,6 +4,8 @@ import { GeistMono } from "geist/font/mono";
 import { Instrument_Sans, Sora } from "next/font/google";
 import "./globals.css";
 import { brand } from "@/lib/config";
+import { Analytics } from "@/components/Analytics";
+import { tracking } from "@/lib/marketing";
 
 const sora = Sora({ subsets: ["latin"], variable: "--font-sora", weight: ["500", "600", "700"], display: "swap" });
 const inst = Instrument_Sans({ subsets: ["latin"], variable: "--font-inst", weight: ["400", "500", "600"], display: "swap" });
@@ -24,7 +26,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${GeistSans.variable} ${GeistMono.variable} ${sora.variable} ${inst.variable}`}
       style={{ ["--accent" as string]: brand.color }}
     >
-      <body className="min-h-screen">{children}</body>
+      <body className="min-h-screen">
+        {children}
+        <Analytics metaPixelId={tracking.metaPixelId} gaId={tracking.gaId} />
+      </body>
     </html>
   );
 }

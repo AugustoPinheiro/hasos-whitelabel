@@ -60,6 +60,17 @@ Um app pronto para revendedores [Hasos](https://hasos.com.br/revenda). Seus clie
 
 ---
 
+## Feito para vender
+
+O código já vem com o que costuma separar uma página que só "existe" de uma que vende:
+
+- **Título que fala da dor, não do recurso.** O padrão é *"Cliente não atende número desconhecido. O seu WhatsApp, ele atende."*. Troque em `NEXT_PUBLIC_HEADLINE` para falar com o seu nicho (clínicas, imobiliárias, cobrança…).
+- **Cada botão responde o que o cliente pensa antes de clicar:** quanto tempo leva, quanto custa hoje e como sai. *"Leva 30 segundos. Nada é cobrado hoje e você cancela com 1 clique."*
+- **"Falar no WhatsApp"** com o seu número de vendas (`NEXT_PUBLIC_SALES_WHATSAPP`): no topo da página, flutuando na tela e na barra do celular. Pequena empresa costuma querer conversar antes de assinar.
+- **Depoimentos** de clientes de verdade (`TESTIMONIALS`). Sem depoimento, a seção some: o código nunca mostra prova inventada.
+- **Pixel do Meta e Google Analytics** (`NEXT_PUBLIC_META_PIXEL_ID`, `NEXT_PUBLIC_GA_ID`) com os eventos que importam para otimizar anúncio: cadastro (`CompleteRegistration`), início do teste (`StartTrial`), assinatura (`Subscribe`, com valor) e clique no WhatsApp (`Contact`). A página de nova senha nunca é enviada para eles. Se você ligar pixel, avise na sua política de privacidade (LGPD).
+- **Funil na tela Revenda:** cadastros → foram ao pagamento → começaram → pagando, mostrando em que etapa você mais perde gente e o que fazer. Do lado, a lista de quem **parou no meio** nos últimos 14 dias, com um botão para escrever para cada um.
+
 ## Como o dinheiro anda
 
 ```

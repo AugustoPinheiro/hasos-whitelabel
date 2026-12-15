@@ -9,13 +9,15 @@ import { formatBRL, pricing } from "@/lib/config";
 import { numberBadge } from "@/lib/status";
 import { Badge, buttonClass, Card, CardHeader, EmptyState, PageHeader, Stat } from "@/components/ui";
 import { startCheckoutAction } from "@/app/actions/numbers";
+import { FunnelTracks } from "@/components/FunnelTracks";
 
 export const metadata = { title: "Painel" };
 
-export default async function Overview() {
+export default async function Overview({ searchParams }: { searchParams: Promise<{ "bem-vindo"?: string }> }) {
   const customer = await requireCustomer();
   const db = getDb();
   const numbers = await listNumbers(db, customer.id);
+  const tracks = <FunnelTracks numbers={numbers} signupId={(await searchParams)["bem-vindo"] === "1" ? customer.id : undefined} />;
   const lines = await loadLines(numbers.filter((n) => n.status !== "checkout"));
   const working = lines.filter((l) => WORKING.includes(l.number.status));
   const connected = working.filter((l) => l.connection === "CONNECTED");
@@ -40,6 +42,7 @@ export default async function Overview() {
     const current = steps.findIndex((s) => !s.done);
     return (
       <>
+        {tracks}
         <PageHeader title={`Olá, ${firstName} 👋`} description="Faltam poucos passos para você ligar pelo WhatsApp direto do computador." />
         <Card>
           <ol className="divide-y divide-border">
@@ -80,6 +83,7 @@ export default async function Overview() {
 
   return (
     <>
+      {tracks}
       <PageHeader
         title={`Olá, ${firstName} 👋`}
         description="Resumo das suas ligações neste mês."
