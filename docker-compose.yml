@@ -1,0 +1,32 @@
+# Sobe tudo numa VPS: banco, app e a renovação de hora em hora.
+#   cp .env.example .env   # preencha
+#   docker compose up -d --build
+# Coloque um proxy com HTTPS na frente (Caddy, Nginx, Cloudflare): o pagamento e o microfone exigem HTTPS.
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: whitelabel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-troque-esta-senha}
+      POSTGRES_DB: whitelabel
+    volumes: [pgdata:/var/lib/postgresql/data]
+
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://whitelabel:${POSTGRES_PASSWORD:-troque-esta-senha}@postgres:5432/whitelabel
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [postgres]
+
+  renovacao:
+    image: curlimages/curl:8.10.1
+    restart: unless-stopped
+    env_file: .env
+    entrypoint: ["sh", "-c", "while true; do sleep 3600; curl -fsS -H \"Authorization: Bearer $$CRON_SECRET\" http://app:3000/api/cron/renovar; echo; done"]
+    depends_on: [app]
+
+volumes:
+  pgdata:
