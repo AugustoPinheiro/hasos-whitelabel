@@ -8,6 +8,10 @@ updates:
     groups:
       dependencias:
         update-types: [minor, patch]
+    # Versões maiores (ex.: Next 16, TypeScript 7) mudam muita coisa: atualize à mão, testando.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
