@@ -8,7 +8,14 @@ import { brand } from "@/lib/config";
 const sora = Sora({ subsets: ["latin"], variable: "--font-sora", weight: ["500", "600", "700"], display: "swap" });
 const inst = Instrument_Sans({ subsets: ["latin"], variable: "--font-inst", weight: ["400", "500", "600"], display: "swap" });
 
-export const metadata: Metadata = { title: { default: brand.name, template: `%s · ${brand.name}` }, description: brand.tagline };
+const description = `${brand.tagline} Conecte o seu WhatsApp e faça e receba ligações de voz pelo computador, com histórico e gravação.`;
+
+export const metadata: Metadata = {
+  title: { default: `${brand.name} · ${brand.tagline}`, template: `%s · ${brand.name}` },
+  description,
+  openGraph: { title: brand.name, description, type: "website", locale: "pt_BR", siteName: brand.name },
+  twitter: { card: "summary", title: brand.name, description },
+};
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

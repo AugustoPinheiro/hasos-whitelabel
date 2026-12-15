@@ -15,7 +15,7 @@ Um app pronto para revendedores [Hasos](https://hasos.com.br/revenda). Seus clie
 | | |
 |---|---|
 | 🎨 **Sua marca** | Nome, slogan, cor e logo por variável de ambiente. Nenhuma menção à Hasos para o seu cliente. |
-| 🚀 **Página de vendas** | Página inicial escura com discador animado, "como funciona", recursos, preço e dúvidas. |
+| 🚀 **Página de vendas** | Página inicial com discador animado, prévia do painel com a sua marca, "por que pelo WhatsApp", para quem é, como funciona, calculadora de preço, dúvidas e botão fixo de teste grátis no celular. |
 | 🎁 **Teste grátis** | Dias grátis no primeiro número de cada cliente. O cartão fica cadastrado e a assinatura começa sozinha. |
 | 🔁 **Assinatura recorrente** | Cada número é uma assinatura mensal na AbacatePay (cartão ou Pix Automático). Cobrança, retentativa e recibos por conta deles. |
 | 🧭 **Primeiros passos guiados** | Conta criada → teste grátis → QR Code → primeira ligação, com o painel mostrando onde o cliente está. |
@@ -99,7 +99,35 @@ Os mesmos dados vêm da API em `GET /v1/billing/reseller` (campos `runway`, `aut
 
 Seus números não param por falta de saldo.
 
-**Exemplo:** cobrando R$ 99 por número, 20 clientes com 1 número cada rendem R$ 1.980 por mês, com custo de R$ 598 na Hasos, menos as taxas da AbacatePay.
+## Quanto você pode ganhar
+
+Cada número custa R$ 29,90 por mês na Hasos. O preço para o seu cliente é você quem define (`PRICE_PER_NUMBER_CENTS`), e as ligações já estão incluídas.
+
+Projeção com o preço padrão de **R$ 99 por número**. O lucro por número fica em cerca de **R$ 65 por mês**:
+
+| Números ativos | Você recebe | Paga à Hasos | Taxa do cartão* | **Seu lucro/mês** | **Por ano** |
+|---:|---:|---:|---:|---:|---:|
+| 10 | R$ 990 | R$ 299 | R$ 41 | **R$ 600** | R$ 7,2 mil |
+| 25 | R$ 2.475 | R$ 748 | R$ 102 | **R$ 1.576** | R$ 18,9 mil |
+| 50 | R$ 4.950 | R$ 1.495 | R$ 203 | **R$ 3.202** | R$ 38,4 mil |
+| 100 | R$ 9.900 | R$ 2.990 | R$ 407 | **R$ 6.454** | R$ 77,4 mil |
+| 250 | R$ 24.750 | R$ 7.475 | R$ 1.016 | **R$ 16.209** | R$ 194,5 mil |
+
+O lucro muda com o preço que você cobra. Por número, por mês:
+
+| Preço para o cliente | Lucro por número | Com 50 números | Com 100 números |
+|---:|---:|---:|---:|
+| R$ 69 | R$ 36 | R$ 1.754/mês | R$ 3.559/mês |
+| R$ 99 | R$ 65 | R$ 3.202/mês | R$ 6.454/mês |
+| R$ 149 | R$ 113 | R$ 5.614/mês | R$ 11.279/mês |
+
+\* Considera cerca de 3,5% + R$ 0,60 por cobrança no cartão. Confira a sua taxa atual no painel da AbacatePay.
+
+O lucro já desconta R$ 50 por mês de servidor. Os impostos sobre o seu faturamento ficam de fora, porque dependem do seu regime. A entrada de R$ 600 na Hasos não é custo: ela vira crédito e paga os primeiros números.
+
+**O efeito de bola de neve:** cada cliente paga todo mês, sozinho, no cartão. Com 5 clientes novos por mês e poucos cancelamentos, em um ano você passa de 50 números: cerca de R$ 3 mil por mês de receita recorrente, cobrada no automático.
+
+> São projeções, não promessas. O resultado depende de quantos clientes você conquista e mantém.
 
 ## A jornada do seu cliente
 
@@ -217,7 +245,7 @@ Como cada revendedor sobe o próprio site com este código, ele foi feito para e
 - **Cabeçalhos de segurança:** CSP restrita, `frame-ancestors 'none'`, HSTS, `nosniff`.
 - **Modo demonstração só em desenvolvimento.** Num build de produção ele não existe.
 
-Encontrou uma falha? Não abra issue pública: escreva para **seguranca@hasos.com.br**.
+Encontrou uma falha? Não abra issue pública: [relate de forma privada](https://github.com/AugustoPinheiro/hasos-whitelabel/security/advisories/new). Veja o [SECURITY.md](SECURITY.md).
 
 ## Desenvolvimento
 

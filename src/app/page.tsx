@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, Check, Globe, Headphones, History, PhoneIncoming, QrCode, ShieldCheck, Smartphone, Sparkles, Users } from "lucide-react";
+import { ArrowRight, BadgeCheck, Briefcase, Building2, Check, Globe, Headphones, HeartPulse, History, MessageCircle, PhoneIncoming, QrCode, ShieldCheck, Smartphone, Sparkles, Store, Users, Wallet } from "lucide-react";
 import { brand, formatBRL, pricing } from "@/lib/config";
 import { currentCustomer } from "@/lib/auth";
 import { buttonClass, Logo } from "@/components/ui";
 import { HeroDialer } from "@/components/HeroDialer";
+import { ProductPreview } from "@/components/ProductPreview";
+import { PriceCalculator } from "@/components/PriceCalculator";
 
 const trial = pricing.trialDays > 0;
 const cta = trial ? `Testar grátis por ${pricing.trialDays} dias` : "Começar agora";
@@ -24,6 +26,19 @@ const FEATURES = [
   { icon: ShieldCheck, title: "Seguro", body: "Pagamento por cartão processado pela AbacatePay. Seus dados ficam protegidos." },
 ];
 
+const AUDIENCE = [
+  { icon: Briefcase, title: "Times de vendas", body: "Cada vendedor liga do próprio número, e você acompanha as ligações de todos no painel." },
+  { icon: HeartPulse, title: "Clínicas e consultórios", body: "Confirme consultas e retorne pacientes pelo WhatsApp que eles já têm salvo." },
+  { icon: Building2, title: "Imobiliárias", body: "Retorne o interessado na hora, do computador, sem passar o seu celular pessoal." },
+  { icon: Store, title: "Lojas e atendimento", body: "Atenda e retorne clientes pelo computador, com histórico de tudo o que foi falado." },
+];
+
+const WHY = [
+  { icon: BadgeCheck, title: "O cliente sabe quem é", body: "A ligação chega com o seu nome e a sua foto do WhatsApp, não como um número desconhecido." },
+  { icon: MessageCircle, title: "Do jeito que ele já fala com você", body: "Vocês já conversam pelo WhatsApp. Ligar por ele é o caminho mais natural." },
+  { icon: Wallet, title: "Sem conta de telefone", body: "As ligações vão pela internet e estão inclusas na mensalidade. Sem tarifa por minuto." },
+];
+
 const FAQ = [
   ["Preciso de um chip ou celular novo?", "Não. Você usa o WhatsApp que já tem: o computador vira um aparelho conectado, como no WhatsApp Web."],
   ["O celular precisa ficar ligado?", "Só para conectar pela primeira vez. Depois, as ligações funcionam pelo computador."],
@@ -32,6 +47,9 @@ const FAQ = [
     : []),
   ["Posso cancelar quando quiser?", "Sim. Sem multa e sem fidelidade, direto no painel."],
   ["As ligações têm limite?", "As ligações de voz pelo WhatsApp estão inclusas na mensalidade do número."],
+  ["Funciona no celular também?", "Sim. O painel e o discador funcionam no navegador do celular, além do computador."],
+  ["Posso ter mais de um número?", "Pode. Cada número tem a sua mensalidade, e todos aparecem no mesmo painel."],
+  ["Preciso de conhecimento técnico?", "Não. Se você usa o WhatsApp Web, você consegue: é só escanear o QR Code."],
 ];
 
 export default async function Home() {
@@ -65,19 +83,46 @@ export default async function Home() {
             ) : null}
             <h1 className="mt-6 text-balance text-[44px] font-semibold leading-[1.05] tracking-tight text-white sm:text-[56px]">{brand.tagline}</h1>
             <p className="mt-6 max-w-xl text-[17px] leading-relaxed text-muted">
-              Conecte o seu WhatsApp e faça ligações de voz pelo computador. Sem chip novo, sem aparelho extra, com histórico e gravação de tudo.
+              Conecte o seu WhatsApp e faça e receba ligações de voz pelo computador. O cliente vê o seu nome e a sua foto, você fica com o histórico e a gravação de tudo.
             </p>
             <div className="mt-9 flex flex-wrap items-center gap-3">
               <Link href="/cadastro" className={buttonClass("primary", "lg")}>{cta} <ArrowRight size={17} /></Link>
               <a href="#como-funciona" className={buttonClass("outline", "lg", "border-white/15 text-foreground hover:bg-white/5")}>Ver como funciona</a>
             </div>
             <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-muted">
-              {["Sem instalar nada", "Seu número de sempre", `${formatBRL(pricing.numberCents)}/mês por número`].map((t) => (
+              {["Sem instalar nada", "Seu número de sempre", trial ? "Nada é cobrado hoje" : `${formatBRL(pricing.numberCents)}/mês por número`].map((t) => (
                 <li key={t} className="flex items-center gap-1.5"><Check size={14} className="text-accent" /> {t}</li>
               ))}
             </ul>
           </div>
           <HeroDialer />
+        </div>
+      </section>
+
+      <section className="border-t border-white/5 py-24">
+        <div className="mx-auto max-w-6xl px-6">
+          <div className="mx-auto max-w-2xl text-center">
+            <p className="font-mono text-[12px] uppercase tracking-[0.18em] text-accent">Por dentro</p>
+            <h2 className="mt-3 text-[32px] font-semibold tracking-tight text-white">Todas as suas ligações num painel só</h2>
+            <p className="mt-4 text-[15px] leading-relaxed text-muted">Quem ligou, quanto tempo durou, quem atendeu e a gravação para ouvir depois. Sem planilha e sem anotação perdida.</p>
+          </div>
+          <div className="mx-auto mt-12 max-w-4xl"><ProductPreview /></div>
+        </div>
+      </section>
+
+      <section className="border-t border-white/5 py-24">
+        <div className="mx-auto max-w-6xl px-6">
+          <p className="font-mono text-[12px] uppercase tracking-[0.18em] text-accent">Por que pelo WhatsApp</p>
+          <h2 className="mt-3 max-w-2xl text-[32px] font-semibold tracking-tight text-white">Ligação de número desconhecido ninguém atende. A sua, atendem.</h2>
+          <div className="mt-12 grid gap-4 md:grid-cols-3">
+            {WHY.map((w) => (
+              <div key={w.title} className="rounded-2xl border border-white/10 bg-surface p-6">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/15 text-accent"><w.icon size={19} /></span>
+                <h3 className="mt-5 text-[17px] font-semibold text-white">{w.title}</h3>
+                <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{w.body}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -94,6 +139,22 @@ export default async function Home() {
                 </div>
                 <h3 className="mt-5 text-[17px] font-semibold text-white">{s.title}</h3>
                 <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{s.body}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="border-t border-white/5 py-24">
+        <div className="mx-auto max-w-6xl px-6">
+          <p className="font-mono text-[12px] uppercase tracking-[0.18em] text-accent">Para quem é</p>
+          <h2 className="mt-3 max-w-xl text-[32px] font-semibold tracking-tight text-white">Para quem vende e atende pelo WhatsApp</h2>
+          <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {AUDIENCE.map((a) => (
+              <div key={a.title} className="rounded-2xl border border-white/10 bg-surface p-6">
+                <a.icon size={20} className="text-accent" />
+                <h3 className="mt-4 text-[16px] font-semibold text-white">{a.title}</h3>
+                <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{a.body}</p>
               </div>
             ))}
           </div>
@@ -130,6 +191,7 @@ export default async function Home() {
               <span className="text-muted">/mês</span>
             </p>
             {trial ? <p className="mt-1 text-[13.5px] text-accent">{pricing.trialDays} dias grátis no primeiro número</p> : null}
+            <PriceCalculator unitCents={pricing.numberCents} />
             <ul className="mt-6 space-y-3 text-[14px] text-foreground-secondary">
               {["Ligações de voz ilimitadas", "Discador no navegador", "Receber ligações no computador", "Histórico e gravações", "Cancele quando quiser"].map((t) => (
                 <li key={t} className="flex items-center gap-2.5"><Check size={16} className="text-accent" /> {t}</li>
@@ -161,10 +223,16 @@ export default async function Home() {
         <div className="mx-auto max-w-4xl px-6 text-center">
           <h2 className="text-balance text-[34px] font-semibold tracking-tight text-white">Sua próxima venda pode começar com uma ligação.</h2>
           <Link href="/cadastro" className={buttonClass("primary", "lg", "mt-8")}>{cta} <ArrowRight size={17} /></Link>
+          <p className="mt-4 text-[13px] text-muted">{trial ? `${pricing.trialDays} dias grátis · sem fidelidade · cancele quando quiser` : "Sem fidelidade · cancele quando quiser"}</p>
         </div>
       </section>
 
-      <footer className="border-t border-white/5 py-8">
+      {/* Mobile: the CTA always one tap away. */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#05070b]/90 p-3 backdrop-blur md:hidden">
+        <Link href="/cadastro" className={buttonClass("primary", "lg", "w-full")}>{cta}</Link>
+      </div>
+
+      <footer className="border-t border-white/5 py-8 pb-24 md:pb-8">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 text-[13px] text-muted">
           <span>© {new Date().getFullYear()} {brand.name}</span>
           {brand.supportEmail ? <a href={`mailto:${brand.supportEmail}`} className="hover:text-foreground">{brand.supportEmail}</a> : null}
