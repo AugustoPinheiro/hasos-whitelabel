@@ -23,9 +23,21 @@ export function rateLimited(key: string, limit: number, windowMs: number, now = 
   return recent.length > limit;
 }
 
-/** Client IP behind a proxy (first X-Forwarded-For hop), for rate limiting only. */
-export function clientIp(headers: Headers): string {
-  return headers.get("x-forwarded-for")?.split(",")[0]?.trim() || headers.get("x-real-ip") || "local";
+/**
+ * Client IP behind a proxy, for rate limiting only. Each proxy appends the
+ * address it saw to X-Forwarded-For, so only the last `trustedProxies` entries
+ * were written by your infrastructure: anything to their left came from the
+ * client and can be made up (reading the first entry would let anyone dodge the
+ * login limit by sending a different fake IP on every try). Default 1: one
+ * proxy in front (Caddy, nginx, Vercel). Set TRUSTED_PROXIES=2 with, say,
+ * Cloudflare in front of Caddy.
+ *
+ *   clientIp(new Headers({ "x-forwarded-for": "6.6.6.6, 1.2.3.4" })) // → "1.2.3.4"
+ */
+export function clientIp(headers: Headers, trustedProxies = Number(process.env.TRUSTED_PROXIES ?? 1)): string {
+  const hops = (headers.get("x-forwarded-for") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  const n = Number.isInteger(trustedProxies) && trustedProxies > 0 ? trustedProxies : 1;
+  return hops[Math.max(0, hops.length - n)] || headers.get("x-real-ip") || "local";
 }
 
 /**

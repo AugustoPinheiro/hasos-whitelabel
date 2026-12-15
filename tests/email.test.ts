@@ -6,7 +6,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("emails", () => {
   it("every kind renders, escaping the customer's name", () => {
-    for (const kind of ["welcome", "trial_started", "trial_ending", "trial_converted", "subscription_active", "payment_failed", "cancelled", "checkout_abandoned"] as const) {
+    for (const kind of ["welcome", "trial_started", "trial_ending", "trial_converted", "subscription_active", "payment_failed", "cancelled", "checkout_abandoned", "password_reset"] as const) {
       const html = renderHtml(message(kind, { name: "<b>Ana</b> Souza", date: new Date(), daysLeft: 2 }));
       expect(html).not.toContain("<b>Ana</b>");
       expect(html).toContain("<!doctype html>");

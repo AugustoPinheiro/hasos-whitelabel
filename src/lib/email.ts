@@ -7,7 +7,7 @@ import { appUrl, brand, formatBRL, pricing } from "./config";
  * has a key and goes out at most once, even when a webhook repeats.
  */
 
-export type EmailKind = "welcome" | "trial_started" | "trial_ending" | "trial_converted" | "subscription_active" | "payment_failed" | "cancelled" | "checkout_abandoned";
+export type EmailKind = "welcome" | "trial_started" | "trial_ending" | "trial_converted" | "subscription_active" | "payment_failed" | "cancelled" | "checkout_abandoned" | "password_reset";
 
 type Message = { subject: string; title: string; body: string[]; cta?: { label: string; href: string } };
 
@@ -50,6 +50,16 @@ export function message(kind: EmailKind, data: { name: string; date?: Date; days
           "Se preferir não continuar, cancele antes dessa data pela página Assinatura e nada será cobrado.",
         ],
         cta: { label: "Ver minha assinatura", href: `${panel}/assinatura` },
+      };
+    case "password_reset":
+      return {
+        subject: `Redefinir sua senha da ${brand.name}`,
+        title: "Vamos criar uma senha nova",
+        body: [
+          `Alguém (provavelmente você) pediu para redefinir a senha da sua conta na ${brand.name}. O link abaixo vale por 1 hora e só pode ser usado uma vez.`,
+          "Se não foi você, ignore este e-mail: sua senha continua a mesma.",
+        ],
+        cta: { label: "Criar nova senha", href: data.url ?? `${appUrl()}/entrar` },
       };
     case "trial_converted":
       return {
@@ -116,6 +126,9 @@ ${m.cta ? `<tr><td style="padding:8px 32px 28px"><a href="${esc(m.cta.href)}" st
 <tr><td style="padding:18px 32px;border-top:1px solid #e8e8ec;font-size:12px;color:#71717a">${esc(brand.name)}${brand.supportEmail ? ` · Dúvidas? <a href="mailto:${esc(brand.supportEmail)}" style="color:#71717a">${esc(brand.supportEmail)}</a>` : ""}</td></tr>
 </table></td></tr></table></body></html>`;
 }
+
+/** Whether e-mails can go out (password reset depends on it). */
+export const emailConfigured = () => !!process.env.RESEND_API_KEY && !!process.env.EMAIL_FROM;
 
 export async function sendEmail(
   db: Db, key: string, kind: EmailKind, to: { email: string; name: string }, data: { date?: Date; daysLeft?: number; url?: string } = {},

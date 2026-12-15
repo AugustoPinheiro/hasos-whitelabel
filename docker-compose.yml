@@ -11,6 +11,11 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-troque-esta-senha}
       POSTGRES_DB: whitelabel
     volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U whitelabel -d whitelabel"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
 
   app:
     build: .
@@ -19,14 +24,22 @@ services:
     environment:
       DATABASE_URL: postgres://whitelabel:${POSTGRES_PASSWORD:-troque-esta-senha}@postgres:5432/whitelabel
     ports: ["127.0.0.1:3000:3000"]
-    depends_on: [postgres]
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/saude"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
 
   manutencao:
     image: curlimages/curl:8.10.1
     restart: unless-stopped
     env_file: .env
     entrypoint: ["sh", "-c", "while true; do sleep 3600; curl -fsS -H \"Authorization: Bearer $$CRON_SECRET\" http://app:3000/api/cron/manutencao; echo; done"]
-    depends_on: [app]
+    depends_on:
+      app: { condition: service_healthy }
 
 volumes:
   pgdata:

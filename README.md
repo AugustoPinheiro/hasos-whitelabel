@@ -21,8 +21,9 @@ Um app pronto para revendedores [Hasos](https://hasos.com.br/revenda). Seus clie
 | 🧭 **Primeiros passos guiados** | Conta criada → teste grátis → QR Code → primeira ligação, com o painel mostrando onde o cliente está. |
 | 📞 **Discador no navegador** | Teclado, ligar, atender, recusar, silenciar e desligar, com vários números. Funciona no celular. |
 | 📊 **Painel e histórico** | Ligações do mês, minutos, taxa de atendimento e todas as ligações com filtro e gravação. |
-| ✉️ **E-mails automáticos** | Boas-vindas, teste começou, teste acabando, assinatura ativa, pagamento falhou, cancelado e lembrete de pagamento não concluído (via [Resend](https://resend.com)). |
+| ✉️ **E-mails automáticos** | Boas-vindas, teste começou, teste acabando, assinatura ativa, pagamento falhou, cancelado, lembrete de pagamento não concluído e "esqueci minha senha" (via [Resend](https://resend.com)). |
 | 🛠️ **Painel da revenda** | Clientes, receita mensal, margem, números em teste e o seu saldo na Hasos: quanto vence em 30 dias, em quantos dias acaba e se a recarga automática está ligada. |
+| 🔎 **Pronto para o Google** | `sitemap.xml`, `robots.txt` e título/descrição com a sua marca; painel e área logada ficam fora da busca. |
 | 🧾 **Teste grátis sem custo para você** | O número de um cliente em teste também é teste na Hasos: não sai do seu saldo, e se o cliente desistir é apagado na hora. |
 
 ## Telas
@@ -173,6 +174,8 @@ O app sobe na porta 3000 (só para o próprio servidor). Coloque um proxy com HT
 3. Teste no Modo Teste da AbacatePay com o cartão `4242 4242 4242 4242`.
 4. Troque para as chaves de produção quando estiver tudo certo.
 
+Para monitorar, aponte o seu serviço de uptime para `https://SEU-DOMINIO/api/saude` (200 = app e banco respondendo). No Docker ele já é o healthcheck.
+
 O produto da assinatura (preço e teste grátis) é criado sozinho na sua AbacatePay na primeira vez. Se você mudar o preço, um produto novo é criado e vale para as próximas assinaturas.
 
 ## Configuração
@@ -193,6 +196,7 @@ Todas as opções estão comentadas no [`.env.example`](.env.example).
 | `RESEND_API_KEY`, `EMAIL_FROM` | E-mails (opcional) |
 | `ADMIN_EMAILS` | Quem vê a tela Revenda |
 | `CRON_SECRET` | Protege a rotina de manutenção |
+| `TRUSTED_PROXIES` | Quantos proxies seus ficam na frente do app (padrão `1`; use `2` com Cloudflare + Caddy) |
 
 ## Como funciona por dentro
 
@@ -241,9 +245,11 @@ Como cada revendedor sobe o próprio site com este código, ele foi feito para e
 - **Teste grátis só no primeiro número**, para ninguém abrir números grátis em sequência.
 - **Cada cliente só vê o que é dele.** Toda consulta filtra pelo cliente da sessão; gravações só abrem se a ligação for de um número do cliente.
 - **Senhas com scrypt**, sessão em cookie `httpOnly` + `SameSite=Lax` (o banco guarda só o hash do token).
-- **Limite de tentativas** no login, cadastro e checkout.
+- **Limite de tentativas** no login, cadastro, checkout e "esqueci minha senha", contado pelo IP que o **seu** proxy viu (um `X-Forwarded-For` inventado pelo cliente não burla o limite).
+- **"Esqueci minha senha" sem vazar quem é cliente:** a resposta é a mesma para qualquer e-mail. O link vale 1 hora, serve uma vez só, o banco guarda só o hash e trocar a senha derruba todas as sessões abertas.
 - **Cabeçalhos de segurança:** CSP restrita, `frame-ancestors 'none'`, HSTS, `nosniff`.
 - **Modo demonstração só em desenvolvimento.** Num build de produção ele não existe.
+- **Checado a cada push:** o GitHub Actions roda tipos, testes, build, `npm audit` e uma busca por chaves de produção no código; o Dependabot abre as atualizações de dependências.
 
 Encontrou uma falha? Não abra issue pública: [relate de forma privada](https://github.com/AugustoPinheiro/hasos-whitelabel/security/advisories/new). Veja o [SECURITY.md](SECURITY.md).
 

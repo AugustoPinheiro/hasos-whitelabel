@@ -15,6 +15,15 @@ CREATE TABLE IF NOT EXISTS sessions (
   expires_at  TIMESTAMPTZ NOT NULL
 );
 
+-- "Esqueci minha senha": single-use links valid for 1 hour. Only the token's
+-- hash is stored, like sessions.
+CREATE TABLE IF NOT EXISTS password_resets (
+  token_hash  TEXT PRIMARY KEY,
+  customer_id TEXT NOT NULL,
+  expires_at  TIMESTAMPTZ NOT NULL,
+  used_at     TIMESTAMPTZ
+);
+
 -- A customer's WhatsApp number = one monthly AbacatePay subscription.
 -- status: checkout (waiting for the first payment) → trial | active
 --         → past_due (a charge failed, AbacatePay is retrying) → cancelled.

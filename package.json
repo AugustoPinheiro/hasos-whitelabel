@@ -2,7 +2,7 @@
   "name": "hasos-whitelabel",
   "version": "0.1.0",
   "private": true,
-  "description": "White-label de ligações pelo WhatsApp sobre a API da Hasos, com carteira pré-paga (Pix e cartão via AbacatePay).",
+  "description": "White-label de ligações pelo WhatsApp sobre a API da Hasos: seu cliente assina todo mês na sua conta AbacatePay.",
   "license": "MIT",
   "scripts": {
     "dev": "next dev",
@@ -39,5 +39,10 @@
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "^8.5.35"
+    }
   }
 }

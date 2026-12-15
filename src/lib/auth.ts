@@ -2,7 +2,7 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { getDb, newId, type Db } from "./db";
+import { getDb, newId, tx, type Db } from "./db";
 
 const scryptAsync = promisify(scrypt) as (password: string, salt: string, keylen: number) => Promise<Buffer>;
 const COOKIE = "session";
@@ -49,6 +49,58 @@ export async function findLogin(db: Db, email: string, password: string): Promis
     [email.trim().toLowerCase()],
   );
   return rows[0] && (await checkPassword(password, rows[0].password_hash)) ? rows[0].id : null;
+}
+
+const RESET_MINUTES = 60;
+
+/**
+ * "Esqueci minha senha", step 1: a single-use link token for this e-mail, or
+ * null when there is no such account. The caller must answer the same either
+ * way, so nobody can find out which e-mails have an account.
+ */
+export async function createPasswordReset(db: Db, email: string, now = new Date()): Promise<{ token: string; customer: { id: string; email: string; name: string } } | null> {
+  const { rows } = await db.query<{ id: string; email: string; name: string }>(
+    "SELECT id, email, name FROM customers WHERE email = $1",
+    [email.trim().toLowerCase()],
+  );
+  const customer = rows[0];
+  if (!customer) return null;
+  const token = randomBytes(32).toString("base64url");
+  await db.query("INSERT INTO password_resets (token_hash, customer_id, expires_at) VALUES ($1, $2, $3)", [
+    sha256(token), customer.id, new Date(now.getTime() + RESET_MINUTES * 60 * 1000),
+  ]);
+  return { token, customer };
+}
+
+/** Whether a reset link is still usable (to show the form or a "link expirado" message). */
+export async function resetTokenValid(db: Db, token: string, now = new Date()): Promise<boolean> {
+  if (!token) return false;
+  const { rows } = await db.query("SELECT 1 FROM password_resets WHERE token_hash = $1 AND used_at IS NULL AND expires_at > $2", [sha256(token), now]);
+  return rows.length > 0;
+}
+
+/**
+ * Step 2: set the new password. Burns this link and every other open link of
+ * the account, and signs the account out everywhere (a stolen session dies
+ * with the old password). Returns the customer id, or null if the link is
+ * invalid, used or expired.
+ */
+export async function resetPassword(db: Db, token: string, password: string, now = new Date()): Promise<string | null> {
+  if (!token) return null;
+  const hash = await hashPassword(password);
+  return tx(db, async (q) => {
+    // Claim the link atomically: of two concurrent uses, only one updates the row.
+    const { rows } = await q.query<{ customer_id: string }>(
+      "UPDATE password_resets SET used_at = $2 WHERE token_hash = $1 AND used_at IS NULL AND expires_at > $2 RETURNING customer_id",
+      [sha256(token), now],
+    );
+    const customerId = rows[0]?.customer_id;
+    if (!customerId) return null;
+    await q.query("UPDATE customers SET password_hash = $1 WHERE id = $2", [hash, customerId]);
+    await q.query("UPDATE password_resets SET used_at = $2 WHERE customer_id = $1 AND used_at IS NULL", [customerId, now]);
+    await q.query("DELETE FROM sessions WHERE customer_id = $1", [customerId]);
+    return customerId;
+  });
 }
 
 /** Start a session: random token in an httpOnly cookie, only its hash in the database. */
