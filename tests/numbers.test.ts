@@ -57,6 +57,28 @@ describe("subscription lifecycle", () => {
     expect(await dialerToken(hasos, after)).toBe(`tok_${after.hasosInstanceId}`);
   });
 
+  it("a trial customer gets a Hasos trial number, removed right away if the trial is cancelled", async () => {
+    const { db, customer, abacate, hasos } = await setup();
+    await startCheckout(db, abacate, customer);
+    const [n] = await listNumbers(db, customer.id);
+    await handleWebhook(db, hasos, webhook("subscription.trial_started", n.id, n.checkoutId!), true);
+    expect(hasos.trials).toEqual([true]);
+    const inst = (await getNumber(db, n.id, customer.id))!.hasosInstanceId!;
+    await handleWebhook(db, hasos, webhook("subscription.cancelled", n.id, n.checkoutId!), true);
+    expect(hasos.deleted).toContain(inst);
+    expect(await listNumbers(db, customer.id)).toHaveLength(0);
+  });
+
+  it("when Hasos refuses the trial, the number is created as a regular one", async () => {
+    const { db, customer, abacate, hasos } = await setup();
+    hasos.trialRefused = true;
+    await startCheckout(db, abacate, customer);
+    const [n] = await listNumbers(db, customer.id);
+    await handleWebhook(db, hasos, webhook("subscription.trial_started", n.id, n.checkoutId!), true);
+    expect(hasos.trials).toEqual([false]);
+    expect((await getNumber(db, n.id, customer.id))!.hasosInstanceId).toBeTruthy();
+  });
+
   it("failed charge keeps it working; renewal fixes it; cancel cuts the dialer", async () => {
     const { db, customer, abacate, hasos } = await setup();
     await startCheckout(db, abacate, customer);

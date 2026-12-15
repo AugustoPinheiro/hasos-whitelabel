@@ -1,6 +1,6 @@
 import { newDb } from "pg-mem";
 import { migrate, type Db } from "@/lib/db";
-import type { HasosApi } from "@/lib/hasos";
+import { HasosError, type HasosApi } from "@/lib/hasos";
 import type { AbacatePayApi, Subscription } from "@/lib/abacatepay";
 
 /** In-memory Postgres with the app's schema. */
@@ -22,8 +22,12 @@ export class FakeHasos implements HasosApi {
   failCreate = false;
   tokens = new Map<string, string[]>();
   revoked: string[] = [];
-  async createInstance() {
+  trials: boolean[] = [];
+  trialRefused = false;
+  async createInstance(opts?: { trial?: boolean }) {
     if (this.failCreate) throw new Error("402 INSUFFICIENT_BALANCE");
+    if (opts?.trial && this.trialRefused) throw new HasosError(402, "TRIAL_LIMIT", "limite");
+    this.trials.push(opts?.trial === true);
     this.created++;
     return { id: `inst_${this.created}` };
   }

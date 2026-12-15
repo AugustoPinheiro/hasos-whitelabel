@@ -157,6 +157,16 @@ export async function applyEvent(db: Db, hasos: HasosApi, numberId: string, even
   if (event.kind === "cancelled") {
     await db.query("UPDATE numbers SET status = 'cancelled', cancelled_at = $2, subscription_id = $3 WHERE id = $1", [number.id, now, event.subscriptionId]);
     if (number.hasosInstanceId) await revokeAccess(hasos, number.hasosInstanceId).catch((err) => console.error(`[numbers] revogar ${number.id}:`, err));
+    // Cancelled during the free trial: remove it from Hasos right away, so it
+    // never costs you anything (no grace period for a number nobody paid for).
+    if (number.status === "trial" && number.hasosInstanceId) {
+      try {
+        await hasos.deleteInstance(number.hasosInstanceId);
+        await db.query("UPDATE numbers SET deleted_at = $2 WHERE id = $1", [number.id, now]);
+      } catch (err) {
+        console.error(`[numbers] remover teste cancelado ${number.id}:`, err); // the cron removes it later
+      }
+    }
     await notifyStatusChange(db, number.id, number.status, "cancelled", {}).catch(() => {});
     return loadNumber(db, number.id);
   }
@@ -187,7 +197,16 @@ export async function provision(db: Db, hasos: HasosApi, numberId: string, now =
   );
   if (!rows[0]) return;
   try {
-    const instance = await hasos.createInstance();
+    // A customer on a free trial gets a Hasos trial number too, so your balance
+    // is only charged if the customer stays. When Hasos can't start one (trial
+    // limit, package), the number is created as a regular paid one.
+    const trial = rows[0].status === "trial";
+    const instance = await hasos.createInstance({ trial }).catch((err) => {
+      if (trial && err instanceof HasosError && (err.code === "TRIAL_LIMIT" || err.code === "TRIAL_UNAVAILABLE")) {
+        return hasos.createInstance();
+      }
+      throw err;
+    });
     await db.query("UPDATE numbers SET hasos_instance_id = $2 WHERE id = $1", [numberId, instance.id]);
   } catch (err) {
     await db.query("UPDATE numbers SET provisioning_at = NULL WHERE id = $1", [numberId]);

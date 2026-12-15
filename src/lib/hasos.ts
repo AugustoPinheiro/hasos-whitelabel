@@ -40,7 +40,8 @@ export type ResellerWallet = {
 
 /** Everything the app uses from Hasos. Swapped for a fake in tests. */
 export type HasosApi = {
-  createInstance(): Promise<{ id: string }>;
+  /** With trial, the number is free on your Hasos balance for 7 days (charged when the trial ends). */
+  createInstance(opts?: { trial?: boolean }): Promise<{ id: string }>;
   deleteInstance(id: string): Promise<void>;
   instance(id: string): Promise<{ status: string; phone: string }>;
   qr(id: string): Promise<{ qr: string | null; status: string | null; error: string | null }>;
@@ -72,7 +73,7 @@ export function hasosClient(apiKey = process.env.HASOS_API_KEY, baseUrl = proces
   }
 
   return {
-    createInstance: () => call("/v1/instances", { method: "POST", body: "{}" }),
+    createInstance: (opts) => call("/v1/instances", { method: "POST", body: JSON.stringify(opts?.trial ? { trial: true } : {}) }),
     deleteInstance: (id) => call(`/v1/instances/${id}`, { method: "DELETE" }),
     instance: (id) => call(`/v1/instances/${id}`),
     qr: (id) => call(`/v1/instances/${id}/qr`),

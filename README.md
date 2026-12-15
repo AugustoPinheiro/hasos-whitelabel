@@ -68,7 +68,8 @@ Você ──saldo pré-pago──▶ sua carteira de revenda na Hasos ──▶ 
 ```
 
 - **Cliente → você:** cada número é uma assinatura mensal na sua AbacatePay. Quem cobra, tenta de novo quando o cartão falha e manda recibo é a AbacatePay.
-- **Você → Hasos:** o seu saldo de revenda paga os números. A tela **Revenda** mostra quanto você tem, quanto vence nos próximos 30 dias e quando o saldo acaba. Ligue a recarga automática no painel da Hasos para não se preocupar.
+- **Teste grátis sem custo para você:** o número de um cliente em teste é criado como teste na Hasos também (7 dias sem descontar do saldo). Se o cliente cancelar no teste, o número é apagado na hora e você não paga nada.
+- **Você → Hasos:** o seu saldo de revenda paga os números. A tela **Revenda** mostra quanto você tem, quanto vence nos próximos 30 dias e quando o saldo acaba. Ligue a recarga automática no Financeiro da Hasos: quando o saldo não cobrir os próximos 30 dias, o seu cartão é cobrado sozinho (no mínimo um mês dos seus números).
 
 **Exemplo:** cobrando R$ 99 por número, 20 clientes com 1 número cada rendem R$ 1.980 por mês, com custo de R$ 598 na Hasos, menos as taxas da AbacatePay.
 
