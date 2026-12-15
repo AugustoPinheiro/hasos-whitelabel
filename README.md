@@ -22,7 +22,8 @@ Um app pronto para revendedores [Hasos](https://hasos.com.br/revenda). Seus clie
 | 📞 **Discador no navegador** | Teclado, ligar, atender, recusar, silenciar e desligar, com vários números. Funciona no celular. |
 | 📊 **Painel e histórico** | Ligações do mês, minutos, taxa de atendimento e todas as ligações com filtro e gravação. |
 | ✉️ **E-mails automáticos** | Boas-vindas, teste começou, teste acabando, assinatura ativa, pagamento falhou, cancelado e lembrete de pagamento não concluído (via [Resend](https://resend.com)). |
-| 🛠️ **Painel da revenda** | Clientes, receita mensal, margem, números em teste e o seu saldo na Hasos com aviso de quando recarregar. |
+| 🛠️ **Painel da revenda** | Clientes, receita mensal, margem, números em teste e o seu saldo na Hasos: quanto vence em 30 dias, em quantos dias acaba e se a recarga automática está ligada. |
+| 🧾 **Teste grátis sem custo para você** | O número de um cliente em teste também é teste na Hasos: não sai do seu saldo, e se o cliente desistir é apagado na hora. |
 
 ## Telas
 
@@ -68,8 +69,35 @@ Você ──saldo pré-pago──▶ sua carteira de revenda na Hasos ──▶ 
 ```
 
 - **Cliente → você:** cada número é uma assinatura mensal na sua AbacatePay. Quem cobra, tenta de novo quando o cartão falha e manda recibo é a AbacatePay.
-- **Teste grátis sem custo para você:** o número de um cliente em teste é criado como teste na Hasos também (7 dias sem descontar do saldo). Se o cliente cancelar no teste, o número é apagado na hora e você não paga nada.
-- **Você → Hasos:** o seu saldo de revenda paga os números. A tela **Revenda** mostra quanto você tem, quanto vence nos próximos 30 dias e quando o saldo acaba. Ligue a recarga automática no Financeiro da Hasos: quando o saldo não cobrir os próximos 30 dias, o seu cartão é cobrado sozinho (no mínimo um mês dos seus números).
+- **Você → Hasos:** o seu saldo de revenda paga R$ 29,90 por número a cada 30 dias.
+
+### Seu saldo na Hasos
+
+**Teste grátis que não custa nada para você.** Quando um cliente começa o teste, o app cria o número na Hasos como teste (`trial: true`):
+
+- os primeiros **7 dias** não descontam do seu saldo; o primeiro mês só é cobrado quando o teste da Hasos acaba;
+- se o cliente cancelar durante o teste, o número é apagado da Hasos na hora e você não paga nada;
+- se o seu `TRIAL_DAYS` for maior que 7, a Hasos começa a cobrar no 8º dia, mesmo com o cliente ainda em teste com você;
+- para começar um teste, o seu saldo precisa cobrir um mês de um número;
+- você pode começar até **3 testes a cada 30 dias**, ou tantos quantos números pagos você tiver, se forem mais. Apagar um número em teste não devolve a vaga.
+
+Passou do limite? O app cria o número normalmente, cobrando o mês na hora, e o cliente nem percebe.
+
+**Saber quando recarregar.** A tela **Revenda** do app e o Financeiro da Hasos mostram:
+
+- quanto vence nos próximos 30 dias (renovações e testes que terminam);
+- quanto falta para cobrir esse valor;
+- em quantos dias o saldo acaba, com um aviso quando os próximos 30 dias não estão cobertos.
+
+Os mesmos dados vêm da API em `GET /v1/billing/reseller` (campos `runway`, `autoRecharge` e `trialNumbers`), se você quiser montar o seu próprio alerta.
+
+**Recarga automática.** No Financeiro da Hasos, cadastre um cartão (nada é cobrado na hora) e ligue a recarga automática:
+
+- quando o saldo não cobre os próximos 30 dias, a Hasos cobra o cartão sozinha;
+- o valor é no mínimo um mês de todos os seus números, ou o valor que você escolher, se for maior;
+- se o cartão for recusado, tenta de novo em 24 horas e avisa no painel.
+
+Seus números não param por falta de saldo.
 
 **Exemplo:** cobrando R$ 99 por número, 20 clientes com 1 número cada rendem R$ 1.980 por mês, com custo de R$ 598 na Hasos, menos as taxas da AbacatePay.
 
@@ -85,7 +113,7 @@ Você ──saldo pré-pago──▶ sua carteira de revenda na Hasos ──▶ 
 
 ## O que você precisa
 
-1. **Conta de revenda na Hasos.** Crie em [hasos.com.br/revenda](https://hasos.com.br/revenda) (entrada a partir de R$ 600, que vira crédito) e pegue a **chave de API** no painel.
+1. **Conta de revenda na Hasos.** Crie em [hasos.com.br/revenda](https://hasos.com.br/revenda): a entrada é a partir de R$ 600, vira crédito e a conta é ativada na hora. Pegue a **chave de API** no painel e, se quiser, já ligue a **recarga automática** em Financeiro.
 2. **Conta na AbacatePay** com **assinaturas** liberadas. Pegue a chave de API v2. Comece no Modo Teste (`abc_dev_…`).
 3. **Um servidor com Postgres e HTTPS**, ou a Vercel com um Postgres (Neon, Supabase…). O microfone só funciona em HTTPS.
 4. Opcional: conta na **Resend** com o seu domínio verificado, para os e-mails.
@@ -162,7 +190,13 @@ src/
 tests/                           ciclo da assinatura, webhooks, e-mails e segurança
 ```
 
-**Da API da Hasos**, o app usa: criar e remover número, QR Code, status, reconectar, tokens do discador, histórico e gravações de ligações e o saldo da sua revenda. O discador é o [embed headless](https://hasos.com.br/guides) da Hasos: ele roda escondido e o componente `Dialer` desenha a interface. A documentação completa está em [hasos.com.br/guides](https://hasos.com.br/guides).
+**Da API da Hasos**, o app usa:
+
+- criar número (com `trial: true` quando o cliente está em teste) e remover número;
+- QR Code, status e reconectar;
+- tokens do discador;
+- histórico e gravações de ligações;
+- o saldo da sua revenda, com a previsão de quando acaba. O discador é o [embed headless](https://hasos.com.br/guides) da Hasos: ele roda escondido e o componente `Dialer` desenha a interface. A documentação completa está em [hasos.com.br/guides](https://hasos.com.br/guides).
 
 **Da AbacatePay**, usa a API v2 de assinaturas: produto com ciclo mensal e teste grátis, checkout de assinatura, consulta, cancelamento, portal do cliente e os webhooks `subscription.*`.
 
