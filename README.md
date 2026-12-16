@@ -28,6 +28,10 @@ Um app pronto para revendedores [Hasos](https://hasos.com.br/revenda). Seus clie
 
 ## Telas
 
+| Depoimentos (só aparecem se você cadastrar) | Esqueci minha senha |
+|---|---|
+| ![Depoimentos](docs/prints/depoimentos.png) | ![Esqueci minha senha](docs/prints/esqueci-senha.png) |
+
 | Primeiros passos | Checkout da assinatura |
 |---|---|
 | ![Primeiros passos](docs/prints/onboarding.png) | ![Checkout](docs/prints/checkout.png) |
@@ -52,11 +56,11 @@ Um app pronto para revendedores [Hasos](https://hasos.com.br/revenda). Seus clie
 
 ![Revenda](docs/prints/admin.png)
 
-| No celular | |
-|---|---|
-| ![Discador no celular](docs/prints/celular-discador.png) | ![Painel no celular](docs/prints/celular-painel.png) |
+| No celular | | |
+|---|---|---|
+| ![Página inicial no celular](docs/prints/celular-home.png) | ![Discador no celular](docs/prints/celular-discador.png) | ![Painel no celular](docs/prints/celular-painel.png) |
 
-> Os prints são do modo demonstração (`npm run demo`), com a marca de exemplo "Fala Pronto". O checkout de verdade é a página da AbacatePay.
+> Os prints são do modo demonstração (`npm run demo`), com a marca de exemplo "Fala Pronto" e depoimentos de exemplo. O checkout de verdade é a página da AbacatePay.
 
 ---
 
